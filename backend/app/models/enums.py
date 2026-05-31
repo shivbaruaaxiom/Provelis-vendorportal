@@ -1,0 +1,147 @@
+from enum import Enum
+
+
+class InternalUserRole(str, Enum):
+    SUPER_ADMIN = "SUPER_ADMIN"
+    FINANCE_ADMIN = "FINANCE_ADMIN"
+
+
+class AttachmentType(str, Enum):
+    INVOICE_PDF = "INVOICE_PDF"
+    TIMESHEET = "TIMESHEET"
+    OTHER = "OTHER"
+
+
+class ComplianceDocumentStatus(str, Enum):
+    MISSING = "MISSING"
+    PENDING_REVIEW = "PENDING_REVIEW"
+    PENDING_REPLACEMENT_REVIEW = "PENDING_REPLACEMENT_REVIEW"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+
+
+class ComplianceDocumentVersionStatus(str, Enum):
+    PENDING_REVIEW = "PENDING_REVIEW"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    SUPERSEDED = "SUPERSEDED"
+    EXPIRED = "EXPIRED"
+
+
+class ComplianceDocumentEventType(str, Enum):
+    CREATED = "CREATED"
+    UPLOADED = "UPLOADED"
+    REPLACEMENT_UPLOADED = "REPLACEMENT_UPLOADED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    SUPERSEDED = "SUPERSEDED"
+    EXPIRED = "EXPIRED"
+    METADATA_UPDATED = "METADATA_UPDATED"
+
+
+class ComplianceDocumentActorType(str, Enum):
+    VENDOR = "VENDOR"
+    AXIOM = "AXIOM"
+    SYSTEM = "SYSTEM"
+
+
+class VendorStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+
+
+class PayoutPolicy(str, Enum):
+    ALL_OR_NOTHING = "ALL_OR_NOTHING"
+    PARTIAL_ALLOWED = "PARTIAL_ALLOWED"
+
+
+class MatchStatus(str, Enum):
+    MATCHED = "MATCHED"
+    MISMATCH = "MISMATCH"
+    DUPLICATE = "DUPLICATE"
+    NO_PO_LINE = "NO_PO_LINE"
+    EXCEEDS_PO_REMAINING = "EXCEEDS_PO_REMAINING"
+    EXCEPTION_APPROVED = "EXCEPTION_APPROVED"
+
+
+class VendorTermsSource(str, Enum):
+    ADMIN = "ADMIN"
+    AGREEMENT = "AGREEMENT"
+    SOW = "SOW"
+    QB_MIRROR = "QB_MIRROR"
+    MIGRATION = "MIGRATION"
+    OVERRIDE = "OVERRIDE"
+
+
+class VendorBillingFrequency(str, Enum):
+    WEEKLY = "WEEKLY"
+    MONTHLY = "MONTHLY"
+    TWICE_MONTHLY = "TWICE_MONTHLY"
+    OTHER = "OTHER"
+
+
+class VendorPaymentReleaseBasis(str, Enum):
+    RECEIPT_OF_INVOICE = "RECEIPT_OF_INVOICE"
+    CORRESPONDING_CLIENT_PAYMENT = "CORRESPONDING_CLIENT_PAYMENT"
+    MANUAL_RELEASE = "MANUAL_RELEASE"
+    OTHER = "OTHER"
+
+
+class VendorPartialReleaseMinUnit(str, Enum):
+    WEEK = "WEEK"
+    INVOICE_LINE = "INVOICE_LINE"
+    AMOUNT = "AMOUNT"
+
+
+class VendorInvoiceStatus(str, Enum):
+    DRAFT = "DRAFT"
+    SUBMITTED = "SUBMITTED"
+    UNDER_VALIDATION = "UNDER_VALIDATION"
+    VALIDATED = "VALIDATED"
+    EXCEPTION = "EXCEPTION"
+    REJECTED = "REJECTED"
+    CORRECTION_NEEDED = "CORRECTION_NEEDED"
+    APPROVED_AWAITING_CLIENT_PAYMENT = "APPROVED_AWAITING_CLIENT_PAYMENT"
+    PARTIALLY_PAYABLE = "PARTIALLY_PAYABLE"
+    PAYABLE = "PAYABLE"
+    SCHEDULED = "SCHEDULED"
+    SENT_TO_QB = "SENT_TO_QB"
+    QB_CREATED = "QB_CREATED"
+    PARTIALLY_PAID = "PARTIALLY_PAID"
+    PAID = "PAID"
+    CLOSED = "CLOSED"
+
+
+class VendorUserRole(str, Enum):
+    VENDOR_ADMIN = "VENDOR_ADMIN"
+    VENDOR_BILLING = "VENDOR_BILLING"
+
+
+class QuickbooksSyncStatus(str, Enum):
+    IDLE = "IDLE"
+    RUNNING = "RUNNING"
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+
+
+class QuickbooksSyncTriggerSource(str, Enum):
+    MANUAL = "MANUAL"
+    SCHEDULED = "SCHEDULED"
+    WEBHOOK = "WEBHOOK"
+    CDC_RECOVERY = "CDC_RECOVERY"
+
+
+class PurchaseOrderStatus(str, Enum):
+    OPEN = "OPEN"
+    PARTIALLY_BILLED = "PARTIALLY_BILLED"
+    CLOSED = "CLOSED"
+    CANCELLED = "CANCELLED"
+
+
+class PurchaseOrderLineStatus(str, Enum):
+    OPEN = "OPEN"
+    PARTIALLY_BILLED = "PARTIALLY_BILLED"
+    BILLED = "BILLED"
+    CLOSED = "CLOSED"
+    CANCELLED = "CANCELLED"

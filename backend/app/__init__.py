@@ -1,0 +1,2 @@
+"""Vendor Portal backend package."""
+
