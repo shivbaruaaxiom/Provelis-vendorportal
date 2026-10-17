@@ -1,32 +1,22 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronRight,
-  Filter,
-  Hash,
-  Inbox,
-  Paperclip,
-  Tag,
-} from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   areInboxFiltersEqual,
   persistInboxFilters,
   readPersistedInboxFilters,
 } from '@/features/tickets/shared/inbox-filter-persistence';
 import { useVendorTickets } from '@/features/tickets/vendor/hooks/use-vendor-tickets';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   AxiomTicketInboxFilters,
   type InboxFilter,
 } from '@/components/tickets/axiom-ticket-inbox-filters';
 import { TicketLinkedItems } from '@/components/tickets/ticket-linked-items';
+import { cn } from '@/lib/utils';
 import { formatTicketDate, type TicketListItem, type TicketStatus } from '@/lib/tickets';
 
 const FILTER_ORDER: InboxFilter[] = [
@@ -156,8 +146,8 @@ function getStatusTone(status: TicketStatus) {
     case 'OPEN':
     default:
       return {
-        pill: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-200',
-        dot: 'bg-violet-500',
+        pill: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200',
+        dot: 'bg-blue-500',
       };
   }
 }
@@ -184,36 +174,6 @@ function priorityTone(priority: string) {
   return 'border-border bg-muted text-muted-foreground';
 }
 
-function subjectPalette(subject: string | null | undefined) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = subject ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
-}
-
-function getSubjectInitial(subject: string | null | undefined) {
-  if (!subject) return '?';
-  return (
-    subject
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
 function formatRelativeTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -235,9 +195,12 @@ function formatRelativeTime(value: string) {
 export interface VendorTicketListProps {
   initialTickets?: TicketListItem[];
   error?: string | null;
+  /** Rendered inline in the toolbar (e.g. the "Raise new ticket" dialog trigger). */
+  headerAction?: ReactNode;
 }
 
-export function VendorTicketList({ initialTickets, error = null }: VendorTicketListProps) {
+export function VendorTicketList({ initialTickets, error = null, headerAction }: VendorTicketListProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const filtersParam = searchParams.get('filters');
   const filterParam = searchParams.get('filter');
@@ -286,195 +249,151 @@ export function VendorTicketList({ initialTickets, error = null }: VendorTicketL
     });
 
   return (
-    <>
-      {/* Filter bar */}
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/30 px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Filter className="size-4" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Inbox filters
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Start with tickets waiting on you, switch to review the rest
-              </p>
-            </div>
-          </div>
-          <AxiomTicketInboxFilters
-            options={FILTER_ORDER.map((filter) => ({
-              value: filter,
-              label: FILTER_LABELS[filter],
-              count: counts[filter],
-            }))}
-            selectedFilters={activeFilters}
-            defaultFilter="waiting-on-vendor"
-            persistenceKey={FILTER_PERSISTENCE_KEY}
-            onFiltersChange={setPersistedFilters}
-          />
+    <div className="space-y-3">
+      {/* Toolbar: filters + count + create — one line, no icon tile or eyebrow stack */}
+      <div className="flex flex-col gap-2 border border-border bg-card p-2 lg:flex-row lg:items-center lg:justify-between">
+        <AxiomTicketInboxFilters
+          options={FILTER_ORDER.map((filter) => ({
+            value: filter,
+            label: FILTER_LABELS[filter],
+            count: counts[filter],
+          }))}
+          selectedFilters={activeFilters}
+          defaultFilter="waiting-on-vendor"
+          persistenceKey={FILTER_PERSISTENCE_KEY}
+          onFiltersChange={setPersistedFilters}
+        />
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="font-semibold text-foreground">{filteredTickets.length}</span> of{' '}
+            {tickets.length}
+          </span>
+          {headerAction}
         </div>
-      </Card>
-
-      {/* Body */}
-      <div className="space-y-3">
-        {!resolvedError && isPending && tickets.length === 0 && (
-          <Card className="p-6 text-sm text-muted-foreground">
-            Loading tickets...
-          </Card>
-        )}
-        {resolvedError && (
-          <Card className="border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-            {resolvedError}
-          </Card>
-        )}
-        {!resolvedError && !isPending && filteredTickets.length === 0 && (
-          <Card className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
-              <Inbox className="size-5 text-muted-foreground/60" />
-            </div>
-            <p className="text-sm font-medium text-foreground">
-              {getFilterEmptyState(activeFilters)}
-            </p>
-          </Card>
-        )}
-
-        {/* Results meta row */}
-        {!resolvedError && filteredTickets.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground">Showing</span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {activeFilters.map((filter) => (
-                  <Badge
-                    key={filter}
-                    variant="secondary"
-                    className="px-2 py-0.5 text-[11px] font-medium"
-                  >
-                    {FILTER_LABELS[filter]}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-3 text-muted-foreground">
-              <span className="tabular-nums">
-                <span className="font-semibold text-foreground">
-                  {filteredTickets.length}
-                </span>{' '}
-                of {tickets.length} tickets
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))
-                }
-                className="flex h-7 items-center gap-1.5 px-2.5 text-xs"
-                title={
-                  sortOrder === 'desc'
-                    ? 'Sorted: Newest first — click for oldest first'
-                    : 'Sorted: Oldest first — click for newest first'
-                }
-              >
-                Updated
-                {sortOrder === 'desc' ? (
-                  <ArrowDown className="size-3.5" />
-                ) : (
-                  <ArrowUp className="size-3.5" />
-                )}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Ticket rows */}
-        {filteredTickets.map((ticket) => {
-          const tone = getStatusTone(ticket.status);
-          const relative = formatRelativeTime(ticket.updated_at);
-
-          return (
-            <Link
-              key={ticket.ticket_id}
-              href={`/vendor/tickets/${ticket.ticket_id}`}
-              className="group block"
-            >
-              <Card className="overflow-hidden p-0 transition-all hover:border-primary/30 hover:shadow-sm">
-                <div className="flex items-start gap-3 p-4 sm:p-5">
-                  {/* Subject initial avatar */}
-                  <div
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-semibold ${subjectPalette(ticket.subject)}`}
-                    aria-hidden
-                  >
-                    {getSubjectInitial(ticket.subject)}
-                  </div>
-
-                  {/* Primary info */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p className="truncate text-[15px] font-semibold text-foreground">
-                        {ticket.subject}
-                      </p>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${tone.pill}`}
-                      >
-                        <span
-                          className={`inline-block size-1.5 rounded-full ${tone.dot}`}
-                        />
-                        {formatStatusLabel(ticket.status)}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        <Tag className="size-2.5" />
-                        {formatStatusLabel(ticket.category)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${priorityTone(ticket.priority)}`}
-                      >
-                        {formatStatusLabel(ticket.priority)}
-                      </span>
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <Hash className="size-3" />
-                        {ticket.ticket_number}
-                      </span>
-                      {ticket.attachment_count > 0 && (
-                        <>
-                          <span className="text-muted-foreground/40">·</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Paperclip className="size-3" />
-                            {ticket.attachment_count}
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <TicketLinkedItems
-                      ticket={ticket}
-                      className="mt-1 text-xs text-muted-foreground"
-                    />
-                  </div>
-
-                  {/* Right side: updated date + chevron */}
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span
-                      className="text-[11px] font-medium tabular-nums text-foreground/70"
-                      title={formatTicketDate(ticket.updated_at)}
-                    >
-                      {relative ?? formatTicketDate(ticket.updated_at)}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground/60">
-                      updated
-                    </span>
-                    <ChevronRight className="mt-1 size-4 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                  </div>
-                </div>
-              </Card>
-            </Link>
-          );
-        })}
       </div>
-    </>
+
+      {/* States */}
+      {!resolvedError && isPending && tickets.length === 0 && (
+        <p className="border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+          Loading tickets…
+        </p>
+      )}
+      {resolvedError && (
+        <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {resolvedError}
+        </p>
+      )}
+      {!resolvedError && !isPending && filteredTickets.length === 0 && (
+        <p className="border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+          {getFilterEmptyState(activeFilters)}
+        </p>
+      )}
+
+      {/* Dense table — no subject monograms, every fact its own column */}
+      {!resolvedError && filteredTickets.length > 0 && (
+        <div className="overflow-hidden border border-border">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr className="text-left">
+                  <th className="ax-label px-3 py-2">Ticket</th>
+                  <th className="ax-label px-3 py-2">Subject</th>
+                  <th className="ax-label px-3 py-2">Status</th>
+                  <th className="ax-label px-3 py-2">Category</th>
+                  <th className="ax-label px-3 py-2">Priority</th>
+                  <th className="ax-label px-3 py-2 text-right">Files</th>
+                  <th className="ax-label px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                      className="ax-label ml-auto inline-flex items-center gap-1 text-foreground transition-colors hover:text-foreground"
+                      title={
+                        sortOrder === 'desc'
+                          ? 'Newest first — click for oldest first'
+                          : 'Oldest first — click for newest first'
+                      }
+                    >
+                      Updated
+                      {sortOrder === 'desc' ? (
+                        <ArrowDown className="size-3" />
+                      ) : (
+                        <ArrowUp className="size-3" />
+                      )}
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredTickets.map((ticket) => {
+                  const tone = getStatusTone(ticket.status);
+                  const relative = formatRelativeTime(ticket.updated_at);
+                  const detailHref = `/vendor/tickets/${ticket.ticket_id}`;
+
+                  return (
+                    <tr
+                      key={ticket.ticket_id}
+                      onClick={() => router.push(detailHref)}
+                      className="cursor-pointer transition-colors hover:bg-muted/40"
+                    >
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <Link
+                          href={detailHref}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-mono text-xs font-medium text-primary hover:underline"
+                        >
+                          {ticket.ticket_number}
+                        </Link>
+                      </td>
+                      <td className="max-w-[22rem] px-3 py-2">
+                        <p className="truncate font-medium text-foreground" title={ticket.subject}>
+                          {ticket.subject}
+                        </p>
+                        <TicketLinkedItems
+                          ticket={ticket}
+                          className="mt-0.5 text-[11px] text-muted-foreground"
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] font-medium',
+                            tone.pill,
+                          )}
+                        >
+                          <span className={cn('inline-block size-1.5', tone.dot)} />
+                          {formatStatusLabel(ticket.status)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {formatStatusLabel(ticket.category)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span
+                          className={cn(
+                            'inline-flex items-center border px-2 py-0.5 text-[10px] font-medium',
+                            priorityTone(ticket.priority),
+                          )}
+                        >
+                          {formatStatusLabel(ticket.priority)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">
+                        {ticket.attachment_count > 0 ? ticket.attachment_count : '—'}
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground"
+                        title={formatTicketDate(ticket.updated_at)}
+                      >
+                        {relative ?? formatTicketDate(ticket.updated_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -7,12 +7,7 @@ import {
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
-  ClipboardList,
-  History,
-  MessagesSquare,
-  Paperclip,
   RotateCcw,
-  Reply,
   Sparkles,
   Tag,
 } from 'lucide-react';
@@ -34,36 +29,6 @@ import { type TicketDetailResponse } from '@/lib/tickets';
 interface AxiomTicketDetailClientProps {
   ticketId: string;
   initialTicket?: TicketDetailResponse;
-}
-
-function getInitials(name: string | null | undefined) {
-  if (!name) return '?';
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
-function vendorPalette(name: string | null | undefined) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = name ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
 }
 
 function formatStatusLabel(status: string) {
@@ -96,8 +61,8 @@ function statusTone(status: string) {
   }
   if (upper === 'OPEN' || upper.includes('NEW')) {
     return {
-      pill: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-400',
-      dot: 'bg-violet-500',
+      pill: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400',
+      dot: 'bg-blue-500',
     };
   }
   return {
@@ -158,99 +123,79 @@ export function AxiomTicketDetailClient({
   const vendorName = ticket.vendor_name || ticket.vendor_id;
 
   return (
-    <div className="space-y-6">
-      {/* Header / breadcrumb */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
-          <Link href="/axiom/tickets">
-            <ArrowLeft className="size-3.5" />
-            Inbox
-          </Link>
-        </Button>
-        <AxiomTicketUpdateForm ticket={ticket} />
-      </div>
-
-      {/* Hero card — compact identity strip */}
-      <Card className="overflow-hidden p-4 sm:p-5">
-        <div className="flex flex-wrap items-start gap-4">
-          <div
-            className={`flex size-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold ${vendorPalette(vendorName)}`}
-            aria-hidden
-          >
-            {getInitials(vendorName)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-              <span className="font-mono">{ticket.ticket_number}</span>
-              <span className="text-muted-foreground/40">·</span>
-              <span>Support ticket</span>
-            </p>
-            <h1 className="mt-0.5 text-lg font-semibold leading-snug text-foreground sm:text-xl">
+    <div className="space-y-3">
+      {/* Single slim header: back link · subject · chips, meta line below */}
+      <div className="flex flex-col gap-3 border-b border-border pb-2.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Link
+              href="/axiom/tickets"
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              Inbox
+            </Link>
+            <span className="h-4 w-px bg-border" aria-hidden="true" />
+            <h1 className="ax-display max-w-[34rem] truncate text-lg text-foreground">
               {ticket.subject}
             </h1>
-            <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-              <Building2 className="size-3.5" />
-              {vendorName}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone.pill}`}
-              >
-                <span className={`inline-block size-1.5 rounded-full ${tone.dot}`} />
-                {formatStatusLabel(ticket.status)}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                <Tag className="size-3" />
-                {formatStatusLabel(ticket.category)}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${priorityTone(ticket.priority)}`}
-              >
-                Priority · {formatStatusLabel(ticket.priority)}
-              </span>
-              <span className="mx-0.5 hidden h-3.5 w-px bg-border sm:inline-block" />
-              <LifecycleChips ticket={ticket} />
-            </div>
+            <span
+              className={`inline-flex shrink-0 items-center border px-2.5 py-0.5 text-[11px] font-medium ${tone.pill}`}
+            >
+              {formatStatusLabel(ticket.status)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <Tag className="size-3" />
+              {formatStatusLabel(ticket.category)}
+            </span>
+            <span
+              className={`inline-flex items-center border px-2.5 py-0.5 text-[11px] font-medium ${priorityTone(ticket.priority)}`}
+            >
+              {formatStatusLabel(ticket.priority)}
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Building2 className="size-3.5 text-muted-foreground/70" />
+              <span className="font-semibold text-foreground">{vendorName}</span>
+            </span>
+            <span className="text-muted-foreground/30">·</span>
+            <span className="font-mono">{ticket.ticket_number}</span>
+            <span className="text-muted-foreground/30">·</span>
+            <LifecycleChips ticket={ticket} />
           </div>
         </div>
-      </Card>
+
+        {/* Action Buttons */}
+        <div className="shrink-0">
+          <AxiomTicketUpdateForm ticket={ticket} />
+        </div>
+      </div>
 
       {/* Main grid */}
-      <div className="flex flex-col items-start gap-6 xl:flex-row">
-        <div className="flex w-full min-w-0 flex-1 flex-col space-y-6">
-          {/* Message thread */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <MessagesSquare className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Message thread
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Conversation between Axiom and vendor
-                  </p>
-                </div>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {/* Conversation — thread + docked composer in one surface */}
+          <Card className="flex flex-col overflow-hidden p-0 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-3 py-2">
+              <div className="flex items-baseline gap-2">
+                <p className="ax-label text-foreground">Message thread</p>
                 {ticket.messages.length > 0 && (
-                  <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
                     {ticket.messages.length}
                   </span>
                 )}
               </div>
               <div className="hidden items-center gap-1.5 sm:flex">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400">
-                  <span className="size-1.5 rounded-full bg-sky-500" />
+                <span className="inline-flex items-center border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400">
                   Public reply
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
-                  <span className="size-1.5 rounded-full bg-amber-500" />
+                <span className="inline-flex items-center border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
                   Internal note
                 </span>
               </div>
             </div>
-            <div className="max-h-[60vh] overflow-y-auto p-5 xl:max-h-[70vh]">
+            <div className="max-h-[52vh] flex-1 overflow-y-auto p-4 xl:max-h-[60vh]">
               <TicketMessageThread
                 ticketId={ticket.ticket_id}
                 messages={ticket.messages}
@@ -259,78 +204,36 @@ export function AxiomTicketDetailClient({
                 basePath="/api/axiom"
               />
             </div>
-          </Card>
-
-          {/* Reply actions */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Reply className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Reply actions
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Send a public reply or add an internal note
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="p-5">
+            {/* Docked composer */}
+            <div className="border-t border-border bg-muted/20 px-4 py-3">
               <AxiomTicketMessageForms ticketId={ticket.ticket_id} />
             </div>
           </Card>
         </div>
 
         {/* Sidebar */}
-        <aside className="w-full shrink-0 space-y-6 xl:sticky xl:top-6 xl:w-96">
+        <aside className="space-y-4 lg:col-span-1">
           {/* Linked items */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <ClipboardList className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Linked items
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Invoices and records referenced
-                  </p>
-                </div>
-              </div>
+          <Card className="overflow-hidden p-0 shadow-sm">
+            <div className="border-b border-border/60 bg-muted/30 px-3 py-2">
+              <p className="ax-label text-foreground">Linked items</p>
             </div>
-            <div className="p-5">
+            <div className="p-3">
               <TicketLinkedItems ticket={ticket} />
             </div>
           </Card>
 
           {/* Attachments */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Paperclip className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Attachments
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Files linked to this ticket
-                  </p>
-                </div>
-              </div>
+          <Card className="overflow-hidden p-0 shadow-sm">
+            <div className="flex items-baseline justify-between gap-3 border-b border-border/60 bg-muted/30 px-3 py-2">
+              <p className="ax-label text-foreground">Attachments</p>
               {ticket.attachments.length > 0 && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
                   {ticket.attachments.length}
                 </span>
               )}
             </div>
-            <div className="p-5">
+            <div className="p-3">
               <TicketAttachmentList
                 ticketId={ticket.ticket_id}
                 attachments={ticket.attachments}
@@ -341,28 +244,16 @@ export function AxiomTicketDetailClient({
           </Card>
 
           {/* Audit history */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <History className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Audit history
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Full lifecycle and operational events
-                  </p>
-                </div>
-              </div>
+          <Card className="overflow-hidden p-0 shadow-sm">
+            <div className="flex items-baseline justify-between gap-3 border-b border-border/60 bg-muted/30 px-3 py-2">
+              <p className="ax-label text-foreground">Audit history</p>
               {ticket.events.length > 0 && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
                   {ticket.events.length}
                 </span>
               )}
             </div>
-            <div className="max-h-[28rem] overflow-y-auto p-5 xl:max-h-[calc(100vh-16rem)]">
+            <div className="max-h-[28rem] overflow-y-auto p-3 xl:max-h-[calc(100vh-16rem)]">
               <TicketAuditHistory events={ticket.events} />
             </div>
           </Card>
@@ -413,8 +304,8 @@ function LifecycleChips({ ticket }: { ticket: TicketDetailResponse }) {
       label: 'Reopened',
       value: formatTicketDate(lifecycle.reopened_at),
       note: `by ${getTicketActorDisplay(lifecycle.reopened_by)}`,
-      icon: <RotateCcw className="size-3 text-violet-500" />,
-      tone: 'text-violet-700 dark:text-violet-400',
+      icon: <RotateCcw className="size-3 text-blue-500" />,
+      tone: 'text-blue-700 dark:text-blue-400',
     });
   }
 

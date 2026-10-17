@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Mail, Phone } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { AxiomVendorDetailWorkspace } from '@/components/vendors/axiom-vendor-detail-workspace';
 import { useAxiomVendorDetail } from '@/features/vendors/axiom/hooks/use-axiom-vendor-detail';
+import { formatVendorDate } from '@/lib/vendors';
 import {
   type AxiomVendorDetail,
   type AxiomVendorTerm,
@@ -22,20 +22,48 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : null;
 }
 
+const STATUS_PILL =
+  'inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider';
+
 function StatusBadge({ status }: { status: string }) {
   const isActive = status === 'ACTIVE';
   return (
-    <Badge
-      className={
+    <span
+      className={`${STATUS_PILL} ${
         isActive
-          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
-          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400'
-      }
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+          : 'border-destructive/30 bg-destructive/10 text-destructive'
+      }`}
     >
-      <span className={`mr-1 inline-block size-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-red-500'}`} />
+      <span className={`inline-block size-1.5 ${isActive ? 'bg-emerald-500' : 'bg-destructive'}`} />
       {status.charAt(0) + status.slice(1).toLowerCase()}
-    </Badge>
+    </span>
   );
+}
+
+function QbStatusPill({ active }: { active: boolean | null }) {
+  const label =
+    active === null ? 'QB Unknown' : active ? 'QB Active' : 'QB Inactive';
+  return (
+    <span
+      className={`${STATUS_PILL} ${
+        active === false
+          ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+          : 'border-border bg-muted text-muted-foreground'
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function humanizeLabel(value: string | null) {
+  if (!value) return '—';
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }
 
 function humanizePayoutPolicy(policy: string | null) {
@@ -107,98 +135,76 @@ export function AxiomVendorDetailPageClient({
     );
   }
 
+  const displayTerms = getDisplayTerms(vendor);
+  const facts: { label: string; value: string; muted?: boolean }[] = [
+    {
+      label: 'Vendor users',
+      value: `${vendor.user_count} total · ${vendor.active_user_count} active`,
+    },
+    { label: 'Email', value: vendor.qb_primary_email || 'No email', muted: !vendor.qb_primary_email },
+    { label: 'Phone', value: vendor.qb_primary_phone || 'No phone', muted: !vendor.qb_primary_phone },
+    { label: 'Company', value: vendor.qb_company_name || '—', muted: !vendor.qb_company_name },
+    {
+      label: 'Display name',
+      value: vendor.qb_display_name || '—',
+      muted: !vendor.qb_display_name,
+    },
+    { label: 'QB vendor ID', value: vendor.qb_vendor_id || 'Not linked', muted: !vendor.qb_vendor_id },
+    { label: 'Environment', value: humanizeLabel(vendor.qb_environment) },
+    { label: 'Payment terms', value: displayTerms, muted: displayTerms === 'Not configured' },
+    {
+      label: 'Payout policy',
+      value: humanizePayoutPolicy(vendor.payout_policy),
+      muted: !vendor.payout_policy,
+    },
+    { label: 'Currency', value: vendor.currency_code || 'Not configured', muted: !vendor.currency_code },
+    { label: 'Created', value: formatVendorDate(vendor.created_at) },
+    { label: 'Last updated', value: formatVendorDate(vendor.updated_at) },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pb-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
-        <Link
-          href="/axiom/vendors"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Vendor maintenance
-        </Link>
-        <h1 className="mt-2 text-3xl font-semibold text-foreground">{vendor.vendor_name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          QB Vendor {vendor.qb_vendor_id ?? 'Not linked'}
-        </p>
-        {isFetching ? (
-          <p className="mt-2 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            Refreshing
-          </p>
-        ) : null}
+    <div className="space-y-3">
+      {/* Static header row — normal flow, nothing sticky or pulled by negative
+       * margins, so it can never clip or overlap the content below it. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Link
+            href="/axiom/vendors"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Vendors
+          </Link>
+          <span className="h-4 w-px bg-border" aria-hidden="true" />
+          <h1 className="ax-display truncate text-lg text-foreground">
+            {vendor.vendor_name}
+          </h1>
+          <StatusBadge status={vendor.status} />
+          <QbStatusPill active={vendor.qb_active} />
+        </div>
+        {isFetching ? <p className="ax-label">Refreshing</p> : null}
       </div>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="gap-4 py-5">
-          <CardHeader className="pb-0 pt-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Status</CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center gap-2">
-            <StatusBadge status={vendor.status} />
-            <Badge variant="outline">
-              QB {vendor.qb_active === null ? 'Unknown' : vendor.qb_active ? 'Active' : 'Inactive'}
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-4 py-5">
-          <CardHeader className="pb-0 pt-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Vendor users</CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-baseline gap-2">
-            <span className="text-3xl font-semibold text-foreground">{vendor.user_count}</span>
-            <span className="text-sm text-muted-foreground">
-              {vendor.active_user_count} active
-            </span>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-4 py-5">
-          <CardHeader className="pb-0 pt-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Contact</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5">
-            <div className="flex items-center gap-2 text-sm">
-              <Mail className="size-3.5 text-muted-foreground/60" />
-              <span className={vendor.qb_primary_email ? 'text-foreground' : 'italic text-muted-foreground/60'}>
-                {vendor.qb_primary_email || 'No email'}
-              </span>
+      {/* Dense fact strip — replaces the oversized stat panels */}
+      <Card className="overflow-hidden p-0">
+        <dl className="grid grid-cols-2 gap-px bg-border/60 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {facts.map((fact) => (
+            <div key={fact.label} className="bg-card px-3 py-2">
+              <dt className="ax-label">{fact.label}</dt>
+              <dd
+                className={`mt-1 truncate text-sm ${
+                  fact.muted
+                    ? 'italic text-muted-foreground/60'
+                    : 'font-medium text-foreground'
+                }`}
+                title={fact.value}
+              >
+                {fact.value}
+              </dd>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              <Phone className="size-3.5 text-muted-foreground/60" />
-              <span className={vendor.qb_primary_phone ? 'text-foreground' : 'italic text-muted-foreground/60'}>
-                {vendor.qb_primary_phone || 'No phone'}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-4 py-5">
-          <CardHeader className="pb-0 pt-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Billing profile</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Payment terms</span>
-              <span className={getDisplayTerms(vendor) !== 'Not configured' ? 'text-right text-foreground' : 'italic text-muted-foreground/60'}>
-                {getDisplayTerms(vendor)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Payout policy</span>
-              <span className={vendor.payout_policy ? 'text-right text-foreground' : 'italic text-muted-foreground/60'}>
-                {humanizePayoutPolicy(vendor.payout_policy)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Currency</span>
-              <span className={vendor.currency_code ? 'text-right text-foreground' : 'italic text-muted-foreground/60'}>
-                {vendor.currency_code || 'Not configured'}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+          ))}
+        </dl>
+      </Card>
 
       <AxiomVendorDetailWorkspace vendor={vendor} />
     </div>

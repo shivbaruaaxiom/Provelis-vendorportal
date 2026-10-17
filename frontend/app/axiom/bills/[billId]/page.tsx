@@ -1,22 +1,8 @@
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  Briefcase,
-  Building2,
-  Calendar,
-  CalendarClock,
-  CircleDollarSign,
-  ExternalLink,
-  FileText,
-  Hash,
-  Layers,
-  ReceiptText,
-  StickyNote,
-  User,
-} from 'lucide-react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { cn } from '@/lib/utils';
 import { fetchBackendFromServer } from '@/lib/server-backend';
 import {
   redirectIfUnauthorizedResponse,
@@ -98,36 +84,6 @@ function formatEnvironmentLabel(environment: string | null | undefined) {
   return environment.charAt(0).toUpperCase() + environment.slice(1).toLowerCase();
 }
 
-function getInitials(name: string | null) {
-  if (!name) return '?';
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
-function vendorPalette(name: string | null) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = name ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
-}
-
 type PaymentStatus = 'PAID' | 'PARTIAL' | 'OPEN' | 'OVERDUE' | 'VOIDED';
 
 function derivePaymentStatus(bill: AxiomBillDetailResponse): PaymentStatus {
@@ -156,16 +112,34 @@ const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
 function paymentStatusTone(status: PaymentStatus) {
   switch (status) {
     case 'PAID':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400';
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
     case 'PARTIAL':
-      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-400';
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
     case 'OVERDUE':
-      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400';
+      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
     case 'VOIDED':
       return 'border-border bg-muted text-muted-foreground';
     case 'OPEN':
     default:
-      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400';
+      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
+  }
+}
+
+/** Square status chip — sharp edges, tone-driven. */
+function statusChipTone(status: string) {
+  switch (mapVendorInvoiceStatusTone(status)) {
+    case 'paid':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
+    case 'approved':
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
+    case 'needs-action':
+      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
+    case 'in-review':
+      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
+    case 'pending':
+      return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
+    default:
+      return 'border-border bg-muted text-muted-foreground';
   }
 }
 
@@ -182,31 +156,11 @@ function parsePoLineReference(value: string | null) {
   };
 }
 
-function PoLineReference({ value }: { value: string | null }) {
-  const reference = parsePoLineReference(value);
-  if (!reference) {
-    return <p className="text-sm font-medium text-muted-foreground">N/A</p>;
-  }
-  return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap gap-1.5">
-        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground">
-          <Briefcase className="size-3 text-muted-foreground/70" />
-          PO {reference.poId}
-        </span>
-        {reference.lineId && (
-          <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground">
-            Line {reference.lineId}
-          </span>
-        )}
-      </div>
-      {reference.environment && (
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground/60">
-          {reference.environment}
-        </p>
-      )}
-    </div>
-  );
+/** Hide raw machine-generated line descriptions (e.g. "WEEK: … | PO LINE: production|…"). */
+function cleanLineDescription(description: string | null) {
+  if (!description) return null;
+  if (/PO LINE:|WEEK:/i.test(description)) return null;
+  return description.trim() || null;
 }
 
 function getSourceInvoiceLabel(bill: AxiomBillDetailResponse) {
@@ -231,7 +185,7 @@ function PrivateNoteContent({ bill }: { bill: AxiomBillDetailResponse }) {
 
   if (!cleanedNote && !invoiceHref) return null;
   if (!invoiceHref) {
-    return <p className="text-sm text-muted-foreground">{cleanedNote}</p>;
+    return <p className="text-sm text-foreground">{cleanedNote}</p>;
   }
 
   const invoiceIndex = cleanedNote?.indexOf(invoiceLabel) ?? -1;
@@ -239,12 +193,9 @@ function PrivateNoteContent({ bill }: { bill: AxiomBillDetailResponse }) {
     const before = cleanedNote.slice(0, invoiceIndex);
     const after = cleanedNote.slice(invoiceIndex + invoiceLabel.length);
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-foreground">
         {before}
-        <Link
-          className="font-medium text-primary hover:underline"
-          href={invoiceHref}
-        >
+        <Link className="font-medium text-primary hover:underline" href={invoiceHref}>
           {invoiceLabel}
         </Link>
         {after}
@@ -253,12 +204,9 @@ function PrivateNoteContent({ bill }: { bill: AxiomBillDetailResponse }) {
   }
 
   return (
-    <p className="text-sm text-muted-foreground">
+    <p className="text-sm text-foreground">
       {cleanedNote ? `${cleanedNote} · ` : null}
-      <Link
-        className="font-medium text-primary hover:underline"
-        href={invoiceHref}
-      >
+      <Link className="font-medium text-primary hover:underline" href={invoiceHref}>
         {invoiceLabel}
       </Link>
     </p>
@@ -315,30 +263,6 @@ async function loadBillDetail(billId: string): Promise<{
   }
 }
 
-function HeaderActions({ bill }: { bill?: AxiomBillDetailResponse | null }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button asChild variant="ghost" size="sm" className="gap-1.5">
-        <Link href="/axiom/bills">
-          <ArrowLeft className="size-3.5" />
-          Bills
-        </Link>
-      </Button>
-      <Button asChild variant="ghost" size="sm" className="gap-1.5">
-        <Link href="/axiom/invoice-review">Invoice review</Link>
-      </Button>
-      {bill?.invoice_id ? (
-        <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <Link href={`/axiom/invoice-review/${encodeURIComponent(bill.invoice_id)}`}>
-            <ExternalLink className="size-3.5" />
-            Source invoice
-          </Link>
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
 export default async function AxiomBillDetailPage({
   params,
 }: AxiomBillDetailPageProps) {
@@ -347,11 +271,16 @@ export default async function AxiomBillDetailPage({
 
   if (!bill) {
     return (
-      <div className="space-y-4">
-        <HeaderActions />
-        <Card className="border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+      <div className="space-y-3">
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Link href="/axiom/bills">
+            <ArrowLeft className="size-3.5" />
+            Bills
+          </Link>
+        </Button>
+        <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {error || 'Bill detail is not available.'}
-        </Card>
+        </p>
       </div>
     );
   }
@@ -360,7 +289,6 @@ export default async function AxiomBillDetailPage({
   const total = toNumber(bill.total_amount);
   const balance = toNumber(bill.balance_amount);
   const paid = Math.max(0, total - balance);
-  const paidRatio = total > 0 ? Math.min(1, paid / total) : 0;
   const paymentStatus = derivePaymentStatus(bill);
   const environmentLabel = formatEnvironmentLabel(bill.qb_environment);
   const lineTotal = bill.lines.reduce(
@@ -368,361 +296,268 @@ export default async function AxiomBillDetailPage({
     0,
   );
   const taxAmount = toNumber(bill.qb_total_tax);
-  const hasTaxBreakdown = taxAmount > 0.005;
+
+  const kpis: { label: string; value: string; tone?: string; mono?: boolean }[] = [
+    { label: 'Total', value: formatAmount(bill.total_amount, currency), mono: true },
+    {
+      label: balance > 0.005 ? 'Open balance' : 'Paid',
+      value: balance > 0.005 ? formatAmount(balance, currency) : formatAmount(paid, currency),
+      tone:
+        balance > 0.005
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-emerald-600 dark:text-emerald-400',
+      mono: true,
+    },
+    { label: 'Lines', value: String(bill.line_count), mono: true },
+    { label: 'Bill date', value: formatDate(bill.txn_date), mono: true },
+    {
+      label: 'Due date',
+      value: formatDate(bill.due_date),
+      tone: paymentStatus === 'OVERDUE' ? 'text-red-600 dark:text-red-400' : undefined,
+      mono: true,
+    },
+  ];
+
+  const details: { label: string; value: string; mono?: boolean }[] = [
+    { label: 'Vendor', value: bill.vendor_name ?? 'N/A' },
+    { label: 'Line subtotal', value: formatAmount(lineTotal, currency), mono: true },
+    { label: 'Tax', value: formatAmount(taxAmount, currency), mono: true },
+    { label: 'Currency', value: currency },
+    { label: 'Doc number', value: bill.doc_number ?? '—', mono: true },
+    { label: 'Vendor invoice', value: bill.vendor_invoice_number ?? '—', mono: true },
+    { label: 'QuickBooks bill ID', value: bill.qb_bill_id, mono: true },
+    { label: 'Updated', value: formatDate(bill.qb_last_updated_at ?? bill.qb_created_at), mono: true },
+  ];
 
   return (
-    <div className="space-y-6">
-      <HeaderActions bill={bill} />
-
-      {/* Hero card */}
-      <Card className="overflow-hidden p-0">
-        <div className="border-b border-border/60 bg-gradient-to-br from-muted/40 to-transparent p-6">
-          <div className="flex flex-wrap items-start gap-4">
-            <div
-              className={`flex size-14 shrink-0 items-center justify-center rounded-2xl text-base font-semibold ${vendorPalette(bill.vendor_name)}`}
-              aria-hidden
-            >
-              {getInitials(bill.vendor_name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                QuickBooks Bill
-              </p>
-              <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">
-                {bill.vendor_invoice_number ||
-                  bill.doc_number ||
-                  bill.qb_bill_id}
-              </h1>
-              <p className="mt-1 text-sm font-medium text-muted-foreground">
-                {bill.vendor_name ?? 'Unknown vendor'}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <StatusBadge
-                  status={mapVendorInvoiceStatusTone(bill.status)}
-                  label={formatVendorInvoiceStatus(bill.status)}
-                  size="sm"
-                />
-                <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${paymentStatusTone(paymentStatus)}`}
-                >
-                  {PAYMENT_STATUS_LABEL[paymentStatus]}
-                </span>
-                {environmentLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    <Building2 className="size-3" />
-                    {environmentLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Amount panel */}
-            <div className="flex w-full flex-col items-start gap-1 sm:w-auto sm:items-end">
-              <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                Total
-              </p>
-              <p className="text-3xl font-semibold text-foreground">
-                {formatAmount(bill.total_amount, currency)}
-              </p>
-              {hasTaxBreakdown && (
-                <dl className="mt-3 w-full space-y-1 border-t border-border/60 pt-3 text-xs sm:w-48">
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-muted-foreground">Line subtotal</dt>
-                    <dd className="font-medium text-foreground">
-                      {formatAmount(lineTotal, currency)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-muted-foreground">Tax</dt>
-                    <dd className="font-medium text-foreground">
-                      {formatAmount(taxAmount, currency)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-1">
-                    <dt className="font-medium text-foreground">Total</dt>
-                    <dd className="font-semibold text-foreground">
-                      {formatAmount(bill.total_amount, currency)}
-                    </dd>
-                  </div>
-                </dl>
-              )}
-              {total > 0 && (
-                <div className="mt-2 w-full sm:w-48">
-                  <div
-                    className="h-1.5 overflow-hidden rounded-full bg-muted"
-                    aria-hidden
-                  >
-                    <div
-                      className={`h-full transition-all ${
-                        paymentStatus === 'PAID'
-                          ? 'bg-emerald-500'
-                          : paymentStatus === 'OVERDUE'
-                            ? 'bg-red-500'
-                            : 'bg-amber-400'
-                      }`}
-                      style={{ width: `${paidRatio * 100}%` }}
-                    />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>
-                      Paid {formatAmount(paid, currency)}
-                    </span>
-                    <span
-                      className={
-                        balance > 0.005
-                          ? 'font-semibold text-amber-600 dark:text-amber-400'
-                          : 'font-semibold text-emerald-600 dark:text-emerald-400'
-                      }
-                    >
-                      {balance > 0.005
-                        ? `Open ${formatAmount(balance, currency)}`
-                        : 'Paid in full'}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Summary grid */}
-        <dl className="grid grid-cols-1 gap-px bg-border/40 sm:grid-cols-2 lg:grid-cols-4">
-          <SummaryItem
-            icon={<Calendar className="size-3.5" />}
-            label="Bill date"
-            value={formatDate(bill.txn_date)}
-          />
-          <SummaryItem
-            icon={<CalendarClock className="size-3.5" />}
-            label="Due date"
-            value={formatDate(bill.due_date)}
-            valueClassName={
-              paymentStatus === 'OVERDUE'
-                ? 'text-red-600 dark:text-red-400'
-                : undefined
-            }
-          />
-          <SummaryItem
-            icon={<Layers className="size-3.5" />}
-            label="Lines"
-            value={`${bill.line_count} line${bill.line_count !== 1 ? 's' : ''}`}
-          />
-          <SummaryItem
-            icon={<CircleDollarSign className="size-3.5" />}
-            label="Currency"
-            value={currency}
-          />
-          <SummaryItem
-            icon={<Hash className="size-3.5" />}
-            label="Doc number"
-            value={bill.doc_number ?? '—'}
-          />
-          <SummaryItem
-            icon={<ReceiptText className="size-3.5" />}
-            label="Vendor invoice"
-            value={bill.vendor_invoice_number ?? '—'}
-          />
-          <SummaryItem
-            icon={<FileText className="size-3.5" />}
-            label="QB bill ID"
-            value={bill.qb_bill_id}
-            valueClassName="truncate text-xs font-mono"
-          />
-          <SummaryItem
-            icon={<CalendarClock className="size-3.5" />}
-            label="Updated"
-            value={formatDate(bill.qb_last_updated_at ?? bill.qb_created_at)}
-          />
-        </dl>
-
-        {/* Notes */}
-        {(bill.private_note || bill.invoice_id || bill.memo) && (
-          <div className="grid gap-px border-t border-border/40 bg-border/40 sm:grid-cols-2">
-            {(bill.private_note || bill.invoice_id) && (
-              <div className="bg-background p-4">
-                <p className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-                  <StickyNote className="size-3" />
-                  Private note
-                </p>
-                <div className="mt-1.5">
-                  <PrivateNoteContent bill={bill} />
-                </div>
-              </div>
+    <div className="space-y-3 -mt-4 md:-mt-6">
+      {/* Single slim header row — ← Bills | vendor | status chips | source invoice */}
+      <div className="sticky top-0 z-20 -mx-4 pb-2 pt-5 md:pt-8 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+            <Link href="/axiom/bills">
+              <ArrowLeft className="size-3.5" />
+              Bills
+            </Link>
+          </Button>
+          <div className="hidden h-5 w-px bg-border sm:block" />
+          <span className="truncate font-semibold text-foreground" title={bill.vendor_name ?? undefined}>
+            {bill.vendor_name ?? 'Unknown vendor'}
+          </span>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center border px-2 py-0.5 text-[10px] font-medium',
+              statusChipTone(bill.status),
             )}
-            {bill.memo && (
-              <div className="bg-background p-4">
-                <p className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-                  <FileText className="size-3" />
-                  Memo
-                </p>
-                <p className="mt-1.5 text-sm text-muted-foreground">
-                  {bill.memo}
-                </p>
-              </div>
+          >
+            {formatVendorInvoiceStatus(bill.status)}
+          </span>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center border px-2 py-0.5 text-[10px] font-medium',
+              paymentStatusTone(paymentStatus),
             )}
-          </div>
-        )}
-      </Card>
-
-      {/* Line detail */}
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Layers className="size-4" />
-            </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                Bill lines
-              </p>
-              <h2 className="text-base font-semibold text-foreground">
-                {bill.lines.length} line item
-                {bill.lines.length !== 1 ? 's' : ''}
-              </h2>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70">
-              Line total
-            </p>
-            <p className="text-base font-semibold text-foreground">
-              {formatAmount(lineTotal, currency)}
-            </p>
-          </div>
-        </div>
-
-        {bill.lines.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-            <Layers className="mb-3 size-8 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              No line items on this bill.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/40">
-            {bill.lines.map((line, index) => (
-              <BillLineRow
-                key={line.qb_bill_line_id}
-                line={line}
-                index={index}
-                currency={currency}
-              />
-            ))}
-          </div>
-        )}
-      </Card>
-    </div>
-  );
-}
-
-function SummaryItem({
-  icon,
-  label,
-  value,
-  valueClassName,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  valueClassName?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-0.5 bg-background px-5 py-3">
-      <dt className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-        {icon}
-        {label}
-      </dt>
-      <dd
-        className={`text-sm font-medium text-foreground ${valueClassName ?? ''}`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function BillLineRow({
-  line,
-  index,
-  currency,
-}: {
-  line: AxiomBillDetailLineItem;
-  index: number;
-  currency: string;
-}) {
-  const workerName = line.candidate_name ?? 'Unknown worker';
-  const hasWeek = line.week_start || line.week_end;
-
-  return (
-    <div className="px-6 py-4 transition-colors hover:bg-muted/20">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground">
-          {index + 1}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <User className="size-3.5 text-muted-foreground/70" />
-              {workerName}
-            </p>
-            <StatusBadge status="approved" label="Billed" size="sm" />
-          </div>
-          {hasWeek && (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Calendar className="size-3" />
-              {formatDate(line.week_start)} – {formatDate(line.week_end)}
-            </p>
+          >
+            {PAYMENT_STATUS_LABEL[paymentStatus]}
+          </span>
+          {environmentLabel && (
+            <span className="hidden shrink-0 items-center border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+              {environmentLabel}
+            </span>
           )}
         </div>
-        <div className="text-right">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-            Amount
-          </p>
-          <p className="text-base font-semibold text-foreground">
-            {formatAmount(line.line_amount, currency)}
-          </p>
-        </div>
+        {bill.invoice_id ? (
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link href={`/axiom/invoice-review/${encodeURIComponent(bill.invoice_id)}`}>
+              <ExternalLink className="size-3.5" />
+              Source invoice
+            </Link>
+          </Button>
+        ) : null}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <LineMetric
-          label="Hours"
-          value={line.hours_billed === null ? 'N/A' : String(line.hours_billed)}
-        />
-        <LineMetric
-          label="Rate"
-          value={formatAmount(line.pay_rate, currency)}
-        />
-        <LineMetric
-          label="Amount"
-          value={formatAmount(line.line_amount, currency)}
-        />
-        <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-            PO line
-          </p>
-          <div className="mt-1">
-            <PoLineReference value={line.qb_po_line_id} />
+      {/* KPI strip — numbers never get their own panel */}
+      <div className="flex flex-wrap items-stretch border border-border bg-card">
+        {kpis.map((kpi) => (
+          <div
+            key={kpi.label}
+            className="flex min-w-0 items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0"
+          >
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {kpi.label}
+            </span>
+            <span
+              className={cn(
+                'truncate text-sm font-bold',
+                kpi.mono && 'font-mono tabular-nums',
+                kpi.tone ?? 'text-foreground',
+              )}
+            >
+              {kpi.value}
+            </span>
           </div>
-        </div>
+        ))}
       </div>
 
-      {line.description && (
-        <p className="mt-3 rounded-lg border border-border/40 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
-          {line.description}
-        </p>
-      )}
-    </div>
-  );
-}
+      {/* Two-column layout */}
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        {/* Line items — dense table */}
+        <div className="lg:col-span-2">
+          <Card className="overflow-hidden p-0">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+              <div className="flex items-baseline gap-2">
+                <p className="ax-label text-foreground">Line items</p>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {bill.lines.length}
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                Line total{' '}
+                <span className="font-mono font-semibold tabular-nums text-foreground">
+                  {formatAmount(lineTotal, currency)}
+                </span>
+              </span>
+            </div>
 
-function LineMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-      <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-        {label}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+            {bill.lines.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">No line items on this bill.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40">
+                    <tr className="text-left">
+                      <th className="ax-label px-3 py-2 w-8 text-right">#</th>
+                      <th className="ax-label px-3 py-2">Worker</th>
+                      <th className="ax-label px-3 py-2">Week</th>
+                      <th className="ax-label px-3 py-2 text-right">Hours</th>
+                      <th className="ax-label px-3 py-2 text-right">Rate</th>
+                      <th className="ax-label px-3 py-2 text-right">Amount</th>
+                      <th className="ax-label px-3 py-2">PO line</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {bill.lines.map((line, index) => {
+                      const ref = parsePoLineReference(line.qb_po_line_id);
+                      const desc = cleanLineDescription(line.description);
+                      return (
+                        <tr key={line.qb_bill_line_id} className="hover:bg-muted/40">
+                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground/70">
+                            {index + 1}
+                          </td>
+                          <td className="max-w-[14rem] px-3 py-2">
+                            <p className="truncate font-medium text-foreground">
+                              {line.candidate_name ?? 'Unknown worker'}
+                            </p>
+                            {desc && (
+                              <p className="truncate text-[11px] text-muted-foreground" title={desc}>
+                                {desc}
+                              </p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                            {line.week_start || line.week_end
+                              ? `${formatDate(line.week_start)} – ${formatDate(line.week_end)}`
+                              : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-foreground">
+                            {line.hours_billed === null ? '—' : String(line.hours_billed)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                            {formatAmount(line.pay_rate, currency)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                            {formatAmount(line.line_amount, currency)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {ref ? (
+                              <span className="inline-flex flex-wrap items-center gap-1">
+                                <span className="inline-flex items-center border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                  PO {ref.poId}
+                                </span>
+                                {ref.lineId && (
+                                  <span className="inline-flex items-center border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                    L{ref.lineId}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/60">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t-2 border-border bg-muted/30 font-medium">
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-foreground" colSpan={4}>
+                        Total
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {formatAmount(lineTotal, currency)}
+                      </td>
+                      <td className="px-3 py-2" />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-3">
+          {/* Details */}
+          <Card className="overflow-hidden p-0">
+            <div className="border-b border-border bg-muted/40 px-3 py-2">
+              <p className="ax-label text-foreground">Details</p>
+            </div>
+            <dl className="divide-y divide-border text-sm">
+              {details.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-baseline justify-between gap-3 px-3 py-2"
+                >
+                  <dt className="ax-label shrink-0 text-muted-foreground">{row.label}</dt>
+                  <dd
+                    className={cn(
+                      'truncate text-right font-medium text-foreground',
+                      row.mono && 'font-mono text-xs',
+                    )}
+                    title={row.value}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+
+          {/* Notes & memo */}
+          {(bill.private_note || bill.invoice_id || bill.memo) && (
+            <Card className="overflow-hidden p-0">
+              <div className="border-b border-border bg-muted/40 px-3 py-2">
+                <p className="ax-label text-foreground">Notes &amp; memo</p>
+              </div>
+              <div className="divide-y divide-border">
+                {(bill.private_note || bill.invoice_id) && (
+                  <div className="px-3 py-2">
+                    <p className="ax-label text-muted-foreground">Private note</p>
+                    <div className="mt-1">
+                      <PrivateNoteContent bill={bill} />
+                    </div>
+                  </div>
+                )}
+                {bill.memo && (
+                  <div className="px-3 py-2">
+                    <p className="ax-label text-muted-foreground">Memo</p>
+                    <p className="mt-1 text-sm text-foreground">{bill.memo}</p>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

@@ -63,7 +63,40 @@ from app.schemas.vendor_invoices import VendorWorkerItem
 from app.schemas.vendor_invoices import VendorWorkerListResponse
 from app.schemas.vendor_invoices import WorkerInvoicedPeriodsResponse
 from app.schemas.vendor_invoices import InvoiceLifecycleEventItem
+from app.schemas.vendor_invoices import PaymentTimelineStage
 from app.services.storage import AzureBlobStorageService, StoredFile, StorageServiceError
+
+# Vendor-facing payment timeline: five fixed stages an invoice moves through.
+# Each stage maps to a timestamp on the invoice (or its QuickBooks bill).
+_PAYMENT_TIMELINE_STAGES: tuple[tuple[str, str], ...] = (
+    ("submitted", "Submitted"),
+    ("reviewed", "Reviewed"),
+    ("approved", "Approved"),
+    ("scheduled", "Payment scheduled"),
+    ("paid", "Paid"),
+)
+
+# status -> (highest stage index already completed, whether the flow is blocked here).
+# When blocked, the stage immediately after the last completed one is the blocking stage
+# (e.g. an EXCEPTION/CORRECTION/REJECTION halts the invoice at the "Reviewed" stage).
+_PAYMENT_TIMELINE_STATUS_MAP: dict[VendorInvoiceStatus, tuple[int, bool]] = {
+    VendorInvoiceStatus.DRAFT: (-1, False),
+    VendorInvoiceStatus.SUBMITTED: (0, False),
+    VendorInvoiceStatus.UNDER_VALIDATION: (0, False),
+    VendorInvoiceStatus.VALIDATED: (1, False),
+    VendorInvoiceStatus.EXCEPTION: (0, True),
+    VendorInvoiceStatus.CORRECTION_NEEDED: (0, True),
+    VendorInvoiceStatus.REJECTED: (0, True),
+    VendorInvoiceStatus.APPROVED_AWAITING_CLIENT_PAYMENT: (2, False),
+    VendorInvoiceStatus.PARTIALLY_PAYABLE: (2, False),
+    VendorInvoiceStatus.PAYABLE: (2, False),
+    VendorInvoiceStatus.SCHEDULED: (3, False),
+    VendorInvoiceStatus.SENT_TO_QB: (3, False),
+    VendorInvoiceStatus.QB_CREATED: (3, False),
+    VendorInvoiceStatus.PARTIALLY_PAID: (3, False),
+    VendorInvoiceStatus.PAID: (4, False),
+    VendorInvoiceStatus.CLOSED: (4, False),
+}
 
 INVOICE_PENDING_REVIEW_NOTIFICATION_TYPE = "INVOICE_PENDING_REVIEW"
 COMPLIANCE_NOTIFICATION_TYPES = (
@@ -1099,6 +1132,7 @@ class VendorInvoiceStatusService:
                 else None
             ),
             can_resubmit=invoice.status in self._CORRECTABLE_INVOICE_STATUSES,
+            payment_timeline=self._build_payment_timeline(invoice=invoice),
             lifecycle_events=self._build_invoice_lifecycle_events(
                 invoice=invoice,
                 audience=LIFECYCLE_AUDIENCE_VENDOR,
@@ -1792,6 +1826,10 @@ class VendorInvoiceStatusService:
                             then 'Compliance document approved'
                         when n.notification_type::text = 'COMPLIANCE_DOCUMENT_REJECTED'
                             then 'Compliance document rejected'
+                        when n.notification_type::text = 'COMPLIANCE_DOCUMENT_EXPIRING'
+                            then 'Compliance document expiring soon'
+                        when n.notification_type::text = 'COMPLIANCE_DOCUMENT_EXPIRED'
+                            then 'Compliance document expired'
                         else replace(initcap(replace(n.notification_type::text, '_', ' ')), '_', ' ')
                     end as title,
                     case
@@ -2248,6 +2286,53 @@ class VendorInvoiceStatusService:
         self._db.commit()
         self._db.refresh(ticket)
         return ticket
+
+    def _build_payment_timeline(self, *, invoice: VendorInvoice) -> list[PaymentTimelineStage]:
+        """Project the invoice's current status onto the fixed five-stage vendor payment
+        timeline (Submitted -> Reviewed -> Approved -> Payment scheduled -> Paid), attaching
+        the timestamp each stage occurred at."""
+        states = self._payment_timeline_states(invoice.status)
+
+        qb_bill_created_at = None
+        if invoice.quickbooks_bill is not None:
+            qb_bill_created_at = (
+                invoice.quickbooks_bill.qb_created_at or invoice.quickbooks_bill.synced_at
+            )
+        occurred_at = [
+            self._to_datetime(invoice.submitted_at),
+            self._to_datetime(invoice.validated_at),
+            self._to_datetime(invoice.approved_at),
+            self._to_datetime(qb_bill_created_at),
+            self._to_datetime(invoice.paid_at),
+        ]
+
+        return [
+            PaymentTimelineStage(
+                key=key,
+                label=label,
+                state=states[index],
+                occurred_at=occurred_at[index],
+            )
+            for index, (key, label) in enumerate(_PAYMENT_TIMELINE_STAGES)
+        ]
+
+    @staticmethod
+    def _payment_timeline_states(status: VendorInvoiceStatus) -> list[str]:
+        """Return the per-stage state (completed/current/upcoming/blocked) for a status."""
+        completed_through, blocked = _PAYMENT_TIMELINE_STATUS_MAP.get(status, (-1, False))
+        blocked_index = completed_through + 1 if blocked else None
+
+        states: list[str] = []
+        for index in range(len(_PAYMENT_TIMELINE_STAGES)):
+            if blocked_index is not None and index == blocked_index:
+                states.append("blocked")
+            elif index <= completed_through:
+                states.append("completed")
+            elif blocked_index is None and index == completed_through + 1:
+                states.append("current")
+            else:
+                states.append("upcoming")
+        return states
 
     def _build_invoice_lifecycle_events(
         self,

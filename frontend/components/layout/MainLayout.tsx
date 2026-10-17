@@ -40,7 +40,10 @@ export function MainLayout({
             onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           />
 
-          <div className="flex flex-1 flex-col">
+          {/* h-screen pins the header; <main> is the page's only scroll container,
+           * so sticky toolbars inside pages dock below the header instead of
+           * the whole shell scrolling out of view. */}
+          <div className="flex h-screen min-w-0 flex-1 flex-col">
             <Header
               onMenuClick={() => setSidebarOpen(!sidebarOpen)}
               userRole={normalizedRole}
@@ -51,7 +54,7 @@ export function MainLayout({
             />
 
             <main className="flex-1 overflow-auto p-4 md:p-6">
-              <div className="mx-auto max-w-7xl">{children}</div>
+              {children}
             </main>
           </div>
         </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -41,7 +42,7 @@ function ResetPasswordForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/auth/reset-password/verify', {
+      const response = await fetch(withBasePath('/api/auth/reset-password/verify'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -86,7 +87,7 @@ function ResetPasswordForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/auth/reset-password/complete', {
+      const response = await fetch(withBasePath('/api/auth/reset-password/complete'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

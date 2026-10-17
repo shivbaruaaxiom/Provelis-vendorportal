@@ -72,6 +72,8 @@ class VendorComplianceDocument(TimestampMixin, Base):
         nullable=True,
     )
     expires_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expiry_reminder_stage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expiry_reminder_for_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("vendor_users.user_id"),

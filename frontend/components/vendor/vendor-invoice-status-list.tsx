@@ -2,24 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowDownAZ,
-  ArrowDownWideNarrow,
-  ArrowUpAZ,
-  ArrowUpWideNarrow,
-  CalendarDays,
-  ChevronRight,
-  Clock,
-  FileText,
-  Paperclip,
-  Search,
-  Users,
-  X,
-} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { cn } from '@/lib/utils';
 import {
   formatInvoiceAmount,
   formatInvoiceStatusDate,
@@ -28,11 +15,29 @@ import {
 } from '@/lib/vendor-invoice-status';
 import type { VendorInvoiceStatusItem } from '@/features/invoices/vendor/types';
 
-type SortField = 'name' | 'date';
+type SortField = 'invoice' | 'name' | 'amount' | 'date';
 type SortState = { field: SortField; dir: 'asc' | 'desc' } | null;
 
 interface VendorInvoiceStatusListProps {
   invoices: VendorInvoiceStatusItem[];
+}
+
+/** Square status chip — sharp edges, tone-driven (no rounded badge). */
+function statusChipTone(status: string) {
+  switch (mapVendorInvoiceStatusTone(status)) {
+    case 'paid':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
+    case 'approved':
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
+    case 'needs-action':
+      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
+    case 'in-review':
+      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
+    case 'pending':
+      return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
+    default:
+      return 'border-border bg-muted text-muted-foreground';
+  }
 }
 
 function workerSortKey(invoice: VendorInvoiceStatusItem): string {
@@ -46,7 +51,13 @@ function dateSortKey(invoice: VendorInvoiceStatusItem): number {
   return Number.isNaN(ts) ? Number.NEGATIVE_INFINITY : ts;
 }
 
+function amountSortKey(invoice: VendorInvoiceStatusItem): number {
+  const numeric = Number(invoice.amount ?? 0);
+  return Number.isNaN(numeric) ? Number.NEGATIVE_INFINITY : numeric;
+}
+
 export function VendorInvoiceStatusList({ invoices }: VendorInvoiceStatusListProps) {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>(null);
 
@@ -69,6 +80,9 @@ export function VendorInvoiceStatusList({ invoices }: VendorInvoiceStatusListPro
 
     if (!sort) return filtered;
     const sorted = [...filtered].sort((a, b) => {
+      if (sort.field === 'invoice') {
+        return (a.vendor_invoice_number ?? '').localeCompare(b.vendor_invoice_number ?? '');
+      }
       if (sort.field === 'name') {
         const aKey = workerSortKey(a);
         const bKey = workerSortKey(b);
@@ -76,6 +90,9 @@ export function VendorInvoiceStatusList({ invoices }: VendorInvoiceStatusListPro
         if (!aKey) return 1;
         if (!bKey) return -1;
         return aKey.localeCompare(bKey);
+      }
+      if (sort.field === 'amount') {
+        return amountSortKey(a) - amountSortKey(b);
       }
       return dateSortKey(a) - dateSortKey(b);
     });
@@ -90,31 +107,55 @@ export function VendorInvoiceStatusList({ invoices }: VendorInvoiceStatusListPro
     });
   }
 
-  const nameActive = sort?.field === 'name';
-  const dateActive = sort?.field === 'date';
-  const nameLabel = nameActive
-    ? sort?.dir === 'asc'
-      ? 'Name: A → Z'
-      : 'Name: Z → A'
-    : 'Sort by name';
-  const dateLabel = dateActive
-    ? sort?.dir === 'asc'
-      ? 'Date: oldest first'
-      : 'Date: newest first'
-    : 'Sort by date';
-  const NameIcon = nameActive && sort?.dir === 'desc' ? ArrowUpAZ : ArrowDownAZ;
-  const DateIcon = dateActive && sort?.dir === 'desc' ? ArrowDownWideNarrow : ArrowUpWideNarrow;
+  // Sortable column header — click cycles asc → desc → off.
+  function SortHeader({
+    field,
+    children,
+    align = 'left',
+    className,
+  }: {
+    field: SortField;
+    children: React.ReactNode;
+    align?: 'left' | 'right';
+    className?: string;
+  }) {
+    const active = sort?.field === field;
+    return (
+      <th className={cn('px-3 py-2', align === 'right' && 'text-right', className)}>
+        <button
+          type="button"
+          onClick={() => cycleSort(field)}
+          aria-pressed={active}
+          className={cn(
+            'ax-label inline-flex items-center gap-1 transition-colors hover:text-foreground',
+            align === 'right' && 'flex-row-reverse',
+            active && 'text-foreground',
+          )}
+        >
+          {children}
+          {active ? (
+            sort?.dir === 'asc' ? (
+              <ArrowUp className="size-3" />
+            ) : (
+              <ArrowDown className="size-3" />
+            )
+          ) : null}
+        </button>
+      </th>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="space-y-3">
+      {/* Toolbar: capped search + inline count on one line */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by invoice #, worker, or period…"
+            placeholder="Search invoice #, worker, or period…"
             className="pl-9 pr-9"
             aria-label="Search invoices"
           />
@@ -122,178 +163,154 @@ export function VendorInvoiceStatusList({ invoices }: VendorInvoiceStatusListPro
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Clear search"
             >
-              <X className="h-4 w-4" />
+              <X className="size-4" />
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={nameActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => cycleSort('name')}
-            aria-pressed={nameActive}
-          >
-            <NameIcon className="mr-2 h-4 w-4" />
-            {nameLabel}
-          </Button>
-          <Button
-            type="button"
-            variant={dateActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => cycleSort('date')}
-            aria-pressed={dateActive}
-          >
-            <DateIcon className="mr-2 h-4 w-4" />
-            {dateLabel}
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            {visibleInvoices.length} of {invoices.length}
-          </p>
-        </div>
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span className="font-semibold text-foreground">{visibleInvoices.length}</span> of{' '}
+          {invoices.length} invoices
+        </p>
       </div>
 
-      {visibleInvoices.length === 0 ? (
-        <Card className="p-8 text-center">
-          <p className="text-sm font-medium text-foreground">No matches</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Try a different search term or clear the filter.
-          </p>
-        </Card>
-      ) : (
-        <div className="grid gap-3">
-          {visibleInvoices.map((invoice) => {
-            const totalHours =
-              invoice.total_hours !== null && invoice.total_hours !== undefined
-                ? Number(invoice.total_hours)
-                : null;
-            const needsAction =
-              invoice.status === 'EXCEPTION' || invoice.status === 'CORRECTION_NEEDED';
+      {/* Dense table — every sub-fact promoted to its own column */}
+      <div className="overflow-hidden border border-border">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40">
+              <tr className="text-left">
+                <SortHeader field="invoice">Invoice</SortHeader>
+                <th className="ax-label px-3 py-2">Status</th>
+                <SortHeader field="name">Worker(s)</SortHeader>
+                <th className="ax-label px-3 py-2">Period</th>
+                <th className="ax-label px-3 py-2">Weeks</th>
+                <th className="ax-label px-3 py-2 text-right">Hrs</th>
+                <th className="ax-label px-3 py-2 text-right">Lines</th>
+                <th className="ax-label px-3 py-2 text-right">Files</th>
+                <SortHeader field="amount" align="right">
+                  Amount
+                </SortHeader>
+                <SortHeader field="date">Submitted</SortHeader>
+                <th className="ax-label px-3 py-2 text-right" aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {visibleInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
+                    No matches. Try a different search term or clear the filter.
+                  </td>
+                </tr>
+              ) : (
+                visibleInvoices.map((invoice) => {
+                  const totalHours =
+                    invoice.total_hours !== null && invoice.total_hours !== undefined
+                      ? Number(invoice.total_hours)
+                      : null;
+                  const needsAction =
+                    invoice.status === 'EXCEPTION' || invoice.status === 'CORRECTION_NEEDED';
+                  const detailHref = `/vendor/invoice-status/${encodeURIComponent(invoice.invoice_id)}`;
 
-            return (
-              <Card
-                key={invoice.invoice_id}
-                className={`group relative overflow-hidden p-0 transition-all hover:shadow-md ${
-                  needsAction ? 'border-amber-200' : ''
-                }`}
-              >
-                <div
-                  className={`absolute inset-y-0 left-0 w-1 ${
-                    needsAction
-                      ? 'bg-amber-400'
-                      : invoice.status === 'QB_CREATED' || invoice.status === 'PAID'
-                        ? 'bg-emerald-400'
-                        : 'bg-sky-400'
-                  }`}
-                  aria-hidden
-                />
-
-                <Link
-                  href={`/vendor/invoice-status/${encodeURIComponent(invoice.invoice_id)}`}
-                  className="absolute inset-0 z-0"
-                  aria-label={`Open invoice ${invoice.vendor_invoice_number}`}
-                />
-
-                <div className="relative z-10 pointer-events-none p-5 pl-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-semibold text-foreground">
-                          {invoice.vendor_invoice_number}
-                        </p>
-                        <StatusBadge
-                          status={mapVendorInvoiceStatusTone(invoice.status)}
-                          label={formatVendorInvoiceStatus(invoice.status)}
-                          size="sm"
-                        />
-                      </div>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {invoice.period_label ?? 'N/A'} &middot; Submitted{' '}
-                        {formatInvoiceStatusDate(invoice.submitted_at ?? invoice.invoice_date)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-lg font-semibold text-foreground">
-                        {formatInvoiceAmount(invoice.amount)}
-                      </p>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-                    {invoice.worker_names && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5" />
-                        {invoice.worker_names}
-                      </span>
-                    )}
-                    {invoice.line_count > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5" />
-                        {invoice.line_count} line{invoice.line_count !== 1 ? 's' : ''}
-                      </span>
-                    )}
-                    {totalHours !== null && totalHours > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5" />
-                        {Number.isInteger(totalHours) ? totalHours : totalHours.toFixed(1)} hrs
-                      </span>
-                    )}
-                    {invoice.file_count > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Paperclip className="h-3.5 w-3.5" />
-                        {invoice.file_count} file{invoice.file_count !== 1 ? 's' : ''}
-                      </span>
-                    )}
-                    {invoice.week_range && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <CalendarDays className="h-3.5 w-3.5" />
-                        {invoice.week_range}
-                      </span>
-                    )}
-                  </div>
-
-                  {invoice.note && (
-                    <p className="mt-3 text-xs text-muted-foreground line-clamp-2">{invoice.note}</p>
-                  )}
-
-                  {(needsAction || invoice.linked_ticket_id) && (
-                    <div className="pointer-events-auto relative z-20 mt-4 flex flex-wrap gap-2">
-                      {needsAction && (
-                        <Button asChild size="sm">
-                          <Link
-                            href={`/vendor/invoice-status/${encodeURIComponent(invoice.invoice_id)}/edit`}
-                          >
-                            Review and correct
-                          </Link>
-                        </Button>
+                  return (
+                    <tr
+                      key={invoice.invoice_id}
+                      onClick={() => router.push(detailHref)}
+                      className={cn(
+                        'cursor-pointer transition-colors hover:bg-muted/40',
+                        needsAction && 'bg-amber-50/40 dark:bg-amber-950/10',
                       )}
-                      {invoice.linked_ticket_id ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/vendor/tickets/${encodeURIComponent(invoice.linked_ticket_id)}`}>
-                            Open ticket
-                          </Link>
-                        </Button>
-                      ) : needsAction ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link
-                            href={`/vendor/tickets?invoiceId=${encodeURIComponent(invoice.invoice_id)}&invoiceNumber=${encodeURIComponent(invoice.vendor_invoice_number)}`}
+                    >
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <Link
+                          href={detailHref}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-mono font-medium text-primary hover:underline"
+                          title={invoice.note ?? undefined}
+                        >
+                          {invoice.vendor_invoice_number}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span
+                          className={cn(
+                            'inline-flex items-center border px-2 py-0.5 text-[10px] font-medium',
+                            statusChipTone(invoice.status),
+                          )}
+                        >
+                          {formatVendorInvoiceStatus(invoice.status)}
+                        </span>
+                      </td>
+                      <td
+                        className="max-w-[14rem] truncate px-3 py-2 text-foreground"
+                        title={invoice.worker_names ?? undefined}
+                      >
+                        {invoice.worker_names || <span className="text-muted-foreground/60">—</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {invoice.period_label ?? '—'}
+                      </td>
+                      <td
+                        className="max-w-[12rem] truncate px-3 py-2 text-muted-foreground"
+                        title={invoice.week_range ?? undefined}
+                      >
+                        {invoice.week_range || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">
+                        {totalHours !== null && totalHours > 0
+                          ? Number.isInteger(totalHours)
+                            ? totalHours
+                            : totalHours.toFixed(1)
+                          : '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">
+                        {invoice.line_count > 0 ? invoice.line_count : '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">
+                        {invoice.file_count > 0 ? invoice.file_count : '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums font-medium text-foreground">
+                        {formatInvoiceAmount(invoice.amount)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                        {formatInvoiceStatusDate(invoice.submitted_at ?? invoice.invoice_date)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        {needsAction ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            Create ticket
-                          </Link>
-                        </Button>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
+                            <Link href={`${detailHref}/edit`}>Review &amp; correct</Link>
+                          </Button>
+                        ) : invoice.linked_ticket_id ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Link
+                              href={`/vendor/tickets/${encodeURIComponent(invoice.linked_ticket_id)}`}
+                            >
+                              Open ticket
+                            </Link>
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
     </div>
   );
 }

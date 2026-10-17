@@ -1,11 +1,14 @@
+import hmac
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request, status
+import jwt
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.clerk import ClerkAuthError, verify_clerk_token
 from app.core.config import Settings, get_settings
 from app.core.security import JWTError, decode_access_token
 from app.db.session import SessionLocal, get_db_session
@@ -27,6 +30,8 @@ from app.services.quickbooks_purchase_order_sync import QuickbooksPurchaseOrderS
 from app.services.quickbooks_purchase_order_create import QuickbooksPurchaseOrderCreateService
 from app.services.quickbooks_sync_monitor import QuickbooksSyncMonitorService
 from app.services.quickbooks_sync import QuickbooksSyncRunner
+from app.services.quickbooks_vendor_update import QuickbooksVendorUpdateService
+from app.services.vendor_change_requests import VendorChangeRequestService
 from app.services.quickbooks_vendor_create import QuickbooksVendorCreateService
 from app.services.quickbooks_vendor_sync import QuickbooksVendorSyncService
 from app.services.quickbooks_worker_create import QuickbooksWorkerCreateService
@@ -76,6 +81,7 @@ def get_current_internal_user(
         payload = resolve_authenticated_token(
             credentials.credentials,
             auth_session_service=auth_session_service,
+            db=db,
         )
         if payload.get("user_type") not in (None, "internal"):
             raise HTTPException(
@@ -114,6 +120,7 @@ def get_current_vendor_user(
         payload = resolve_authenticated_token(
             credentials.credentials,
             auth_session_service=auth_session_service,
+            db=db,
         )
         if payload.get("user_type") != "vendor":
             raise HTTPException(
@@ -160,6 +167,21 @@ def require_super_admin(
             detail="SUPER_ADMIN access required.",
         )
     return current_user
+
+
+def require_system_key(
+    x_system_key: str | None = Header(default=None, alias="X-System-Key"),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """System-to-system auth for internal calls (e.g. the ACA signed-agreement
+    compliance handoff). Fail-closed: if ACA_SYSTEM_KEY is unset, every call is
+    rejected. Constant-time comparison avoids timing leaks."""
+    expected = settings.aca_system_key
+    if not expected or not x_system_key or not hmac.compare_digest(x_system_key, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid system key.",
+        )
 
 
 @lru_cache
@@ -211,6 +233,24 @@ def get_quickbooks_vendor_create_service(
     quickbooks_client: QuickbooksClient = Depends(get_quickbooks_client),
 ) -> QuickbooksVendorCreateService:
     return QuickbooksVendorCreateService(quickbooks_client=quickbooks_client)
+
+
+def get_quickbooks_vendor_update_service(
+    quickbooks_client: QuickbooksClient = Depends(get_quickbooks_client),
+) -> QuickbooksVendorUpdateService:
+    return QuickbooksVendorUpdateService(quickbooks_client=quickbooks_client)
+
+
+def get_vendor_change_request_service(
+    db: Session = Depends(get_db_session),
+    quickbooks_vendor_update_service: QuickbooksVendorUpdateService = Depends(
+        get_quickbooks_vendor_update_service
+    ),
+) -> VendorChangeRequestService:
+    return VendorChangeRequestService(
+        db=db,
+        quickbooks_vendor_update_service=quickbooks_vendor_update_service,
+    )
 
 
 def get_quickbooks_worker_create_service(
@@ -442,11 +482,109 @@ def get_vendor_invoice_service(
     )
 
 
+# Value written to ``sso_provider`` for users linked to the shared Clerk
+# instance. The dual-verify seam only resolves Clerk subjects against rows
+# carrying this provider.
+CLERK_SSO_PROVIDER = "clerk"
+
+
+def _token_algorithm(token: str) -> str | None:
+    """Best-effort read of a JWT's ``alg`` header without verifying it.
+
+    Our own access tokens are always HS256; Clerk session tokens are RS256.
+    This lets us route a token to the right verifier without trial-decoding.
+    """
+    try:
+        return jwt.get_unverified_header(token).get("alg")
+    except Exception:  # noqa: BLE001 - malformed token => not a Clerk token
+        return None
+
+
+def _resolve_clerk_payload(claims: dict[str, Any], *, db: Session) -> dict[str, Any]:
+    """Map a verified Clerk subject to one of our users and synthesize the
+    same payload shape legacy HS256 tokens carry, so the route layer stays
+    agnostic to which provider authenticated the request.
+
+    Strict linking: the Clerk subject must already be linked to exactly one
+    user row via ``sso_subject``. No just-in-time linking or provisioning
+    happens here — that is a separate, explicit migration step.
+    """
+    sub = str(claims.get("sub") or "")
+    if not sub:
+        raise JWTError("Clerk token is missing a subject.")
+
+    internal_user = (
+        db.query(InternalUser)
+        .filter(
+            InternalUser.sso_provider == CLERK_SSO_PROVIDER,
+            InternalUser.sso_subject == sub,
+        )
+        .first()
+    )
+    vendor_user = (
+        db.query(VendorUser)
+        .filter(
+            VendorUser.sso_provider == CLERK_SSO_PROVIDER,
+            VendorUser.sso_subject == sub,
+        )
+        .first()
+    )
+
+    if internal_user is not None and vendor_user is not None:
+        # A Clerk identity must resolve to exactly one portal user.
+        raise JWTError("Clerk subject is linked to multiple users.")
+
+    if internal_user is not None:
+        return {
+            "sub": str(internal_user.internal_user_id),
+            "user_id": str(internal_user.internal_user_id),
+            "user_type": "internal",
+            "portal_role": "axiom",
+            "role": internal_user.role.value,
+            "email": internal_user.email,
+            "auth_provider": CLERK_SSO_PROVIDER,
+        }
+
+    if vendor_user is not None:
+        return {
+            "sub": str(vendor_user.user_id),
+            "user_id": str(vendor_user.user_id),
+            "user_type": "vendor",
+            "portal_role": "vendor",
+            "role": vendor_user.role.value,
+            "email": vendor_user.email,
+            "vendor_id": str(vendor_user.vendor_id),
+            "auth_provider": CLERK_SSO_PROVIDER,
+        }
+
+    # Strict reject: a valid Clerk token with no linked portal user is denied.
+    raise JWTError("No portal user is linked to this Clerk identity.")
+
+
 def resolve_authenticated_token(
     token: str,
     *,
     auth_session_service: AuthSessionService,
+    db: Session | None = None,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
+    settings = settings or get_settings()
+
+    # Clerk path: only when enabled and the token is an RS256 JWT. Our own
+    # tokens are always HS256, so this never intercepts a legacy session.
+    if settings.clerk_enabled and _token_algorithm(token) == "RS256":
+        if db is None:
+            # Clerk subjects can only be resolved with DB access. Callers
+            # without a session (e.g. the WS-ticket endpoint) do not support
+            # Clerk tokens yet.
+            raise JWTError("Clerk authentication is not supported here.")
+        try:
+            claims = verify_clerk_token(token, settings=settings)
+        except ClerkAuthError as exc:
+            raise JWTError(str(exc)) from exc
+        return _resolve_clerk_payload(claims, db=db)
+
+    # Legacy path (unchanged): HS256 verify + stateful auth_sessions check.
     payload = decode_access_token(token)
     auth_session_service.validate_token_payload(payload)
     return payload

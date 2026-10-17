@@ -31,7 +31,7 @@ function getInitials(name: string): string {
 
 function senderPalette(name: string) {
   const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
+    'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
     'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
     'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
@@ -117,7 +117,7 @@ function MessageRow({
   if (isSystem) {
     return (
       <div className="flex w-full justify-center py-1">
-        <div className="inline-flex max-w-2xl items-start gap-2.5 rounded-full border border-border/60 bg-muted/40 px-3.5 py-1.5 text-xs">
+        <div className="inline-flex max-w-2xl items-start gap-2.5 rounded border border-border/60 bg-muted/40 px-3.5 py-1.5 text-xs">
           <Bot className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/70" />
           <div className="min-w-0">
             <span className="font-medium text-foreground">
@@ -142,12 +142,6 @@ function MessageRow({
       ? 'border-sky-200/70 bg-sky-50/60 dark:border-sky-900/40 dark:bg-sky-950/20'
       : 'border-border/60 bg-card';
 
-  const accentBar = isInternal
-    ? 'bg-amber-400'
-    : alignRight
-      ? 'bg-sky-400'
-      : 'bg-slate-300 dark:bg-slate-600';
-
   const channelLabel = isInternal ? 'Internal note' : 'Public reply';
   const channelChip = isInternal
     ? 'border-amber-200 bg-amber-100/70 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
@@ -161,7 +155,7 @@ function MessageRow({
       <div className="w-9 shrink-0">
         {!isContinuation ? (
           <div
-            className={`flex size-9 items-center justify-center rounded-xl text-[11px] font-semibold ${palette}`}
+            className={`flex size-9 items-center justify-center rounded-lg text-[11px] font-semibold ${palette}`}
             title={senderName}
             aria-hidden
           >
@@ -184,7 +178,7 @@ function MessageRow({
             </span>
             {showInternalLabels && (
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${channelChip}`}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${channelChip}`}
               >
                 {isInternal ? (
                   <Lock className="size-2.5" />
@@ -202,16 +196,8 @@ function MessageRow({
 
         {/* Card */}
         <div
-          className={`relative w-full overflow-hidden rounded-2xl border ${cardChrome} ${
-            alignRight ? 'rounded-tr-md' : 'rounded-tl-md'
-          }`}
+          className={`relative w-full overflow-hidden rounded border ${cardChrome}`}
         >
-          {/* Accent bar */}
-          <span
-            className={`absolute inset-y-0 w-[3px] ${accentBar} ${alignRight ? 'right-0' : 'left-0'}`}
-            aria-hidden
-          />
-
           {/* Internal banner */}
           {isInternal && showInternalLabels && (
             <div className="flex items-center gap-1.5 border-b border-amber-200/60 bg-amber-100/40 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
@@ -260,7 +246,7 @@ function DateDivider({ value }: { value: string }) {
   return (
     <div className="flex items-center gap-3 py-1">
       <div className="h-px flex-1 bg-border/60" />
-      <span className="rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <span className="rounded border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
         {formatDateDivider(value)}
       </span>
       <div className="h-px flex-1 bg-border/60" />
@@ -277,8 +263,8 @@ export function TicketMessageThread({
 }: TicketMessageThreadProps) {
   if (messages.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/10 py-12 text-center">
-        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
+      <div className="flex flex-col items-center justify-center rounded border border-dashed border-border/60 bg-muted/10 py-12 text-center">
+        <div className="mb-3 flex size-10 items-center justify-center rounded bg-muted">
           <MessagesSquare className="size-5 text-muted-foreground/60" />
         </div>
         <p className="text-sm font-medium text-foreground">

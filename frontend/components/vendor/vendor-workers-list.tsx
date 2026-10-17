@@ -1,19 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  ArrowDownAZ,
-  ArrowDownWideNarrow,
-  ArrowUpAZ,
-  ArrowUpWideNarrow,
-  Search,
-  X,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import { formatMoney, type VendorWorkerItem } from '@/lib/vendor-workspace-shared';
 
-type SortField = 'name' | 'rate';
+type SortField = 'name' | 'currency' | 'rate';
 type SortState = { field: SortField; dir: 'asc' | 'desc' } | null;
 
 interface VendorWorkersListProps {
@@ -31,36 +24,6 @@ function rateValue(worker: VendorWorkerItem): number {
   return Number.isNaN(numeric) ? Number.NEGATIVE_INFINITY : numeric;
 }
 
-function getInitials(name: string | null | undefined) {
-  if (!name) return '?';
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
-function workerPalette(name: string | null | undefined) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = name ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
-}
-
 export function VendorWorkersList({ workers }: VendorWorkersListProps) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortState>({ field: 'name', dir: 'asc' });
@@ -69,10 +32,7 @@ export function VendorWorkersList({ workers }: VendorWorkersListProps) {
     const q = query.trim().toLowerCase();
     const filtered = q
       ? workers.filter((worker) => {
-          const haystack = [
-            worker.display_name,
-            worker.currency_code,
-          ]
+          const haystack = [worker.display_name, worker.currency_code]
             .filter(Boolean)
             .join(' ')
             .toLowerCase();
@@ -84,6 +44,9 @@ export function VendorWorkersList({ workers }: VendorWorkersListProps) {
     const sorted = [...filtered].sort((a, b) => {
       if (sort.field === 'name') {
         return a.display_name.localeCompare(b.display_name);
+      }
+      if (sort.field === 'currency') {
+        return (a.currency_code ?? 'USD').localeCompare(b.currency_code ?? 'USD');
       }
       return rateValue(a) - rateValue(b);
     });
@@ -98,27 +61,46 @@ export function VendorWorkersList({ workers }: VendorWorkersListProps) {
     });
   }
 
-  const nameActive = sort?.field === 'name';
-  const rateActive = sort?.field === 'rate';
-  const nameLabel = nameActive
-    ? sort?.dir === 'asc'
-      ? 'Name: A → Z'
-      : 'Name: Z → A'
-    : 'Sort by name';
-  const rateLabel = rateActive
-    ? sort?.dir === 'asc'
-      ? 'Rate: low to high'
-      : 'Rate: high to low'
-    : 'Sort by rate';
-  const NameIcon = nameActive && sort?.dir === 'desc' ? ArrowUpAZ : ArrowDownAZ;
-  const RateIcon =
-    rateActive && sort?.dir === 'desc' ? ArrowDownWideNarrow : ArrowUpWideNarrow;
+  // Sortable column header — click cycles asc → desc → off.
+  function SortHeader({
+    field,
+    children,
+    align = 'left',
+  }: {
+    field: SortField;
+    children: React.ReactNode;
+    align?: 'left' | 'right';
+  }) {
+    const active = sort?.field === field;
+    return (
+      <th className={cn('px-3 py-2', align === 'right' && 'text-right')}>
+        <button
+          type="button"
+          onClick={() => cycleSort(field)}
+          aria-pressed={active}
+          className={cn(
+            'ax-label inline-flex items-center gap-1 transition-colors hover:text-foreground',
+            active && 'text-foreground',
+          )}
+        >
+          {children}
+          {active ? (
+            sort?.dir === 'asc' ? (
+              <ArrowUp className="size-3" />
+            ) : (
+              <ArrowDown className="size-3" />
+            )
+          ) : null}
+        </button>
+      </th>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
+    <div className="space-y-3">
+      {/* Toolbar: short search + inline count */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -132,116 +114,73 @@ export function VendorWorkersList({ workers }: VendorWorkersListProps) {
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Clear search"
             >
               <X className="size-4" />
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={nameActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => cycleSort('name')}
-            aria-pressed={nameActive}
-            className="gap-1.5"
-          >
-            <NameIcon className="size-3.5" />
-            {nameLabel}
-          </Button>
-          <Button
-            type="button"
-            variant={rateActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => cycleSort('rate')}
-            aria-pressed={rateActive}
-            className="gap-1.5"
-          >
-            <RateIcon className="size-3.5" />
-            {rateLabel}
-          </Button>
-          <p className="text-xs tabular-nums text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              {visibleWorkers.length}
-            </span>{' '}
-            of {workers.length}
-          </p>
-        </div>
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span className="font-semibold text-foreground">{visibleWorkers.length}</span> of{' '}
+          {workers.length} candidates
+        </p>
       </div>
 
-      {/* List */}
-      {visibleWorkers.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/10 py-10 text-center">
-          <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
-            <Search className="size-4 text-muted-foreground/60" />
-          </div>
-          <p className="text-sm font-medium text-foreground">No matches</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Try a different search term or clear the filter.
-          </p>
+      {/* Dense table — no avatar cards, no initials */}
+      <div className="overflow-hidden border border-border">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40">
+              <tr className="text-left">
+                <SortHeader field="name">Candidate</SortHeader>
+                <SortHeader field="currency">Currency</SortHeader>
+                <SortHeader field="rate" align="right">
+                  Rate
+                </SortHeader>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {visibleWorkers.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center text-muted-foreground">
+                    No matches. Try a different search term or clear the filter.
+                  </td>
+                </tr>
+              ) : (
+                visibleWorkers.map((worker) => {
+                  const hasRate =
+                    worker.default_pay_rate !== null &&
+                    worker.default_pay_rate !== undefined;
+                  return (
+                    <tr
+                      key={worker.worker_id}
+                      className="transition-colors hover:bg-muted/40"
+                    >
+                      <td className="max-w-[20rem] truncate px-3 py-2 font-medium text-foreground">
+                        {worker.display_name}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {worker.currency_code ?? 'USD'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        {hasRate ? (
+                          <span className="font-mono tabular-nums text-foreground">
+                            {formatMoney(worker.default_pay_rate)}
+                            <span className="ml-1 text-[11px] text-muted-foreground">/hr</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground/60">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      ) : (
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {visibleWorkers.map((worker) => {
-            const rate = formatMoney(worker.default_pay_rate);
-            const currency = worker.currency_code ?? 'USD';
-            const hasRate =
-              worker.default_pay_rate !== null &&
-              worker.default_pay_rate !== undefined;
-
-            return (
-              <div
-                key={worker.worker_id}
-                className="group relative flex items-center gap-3 overflow-hidden rounded-xl border border-border/60 bg-card px-3.5 py-3 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
-              >
-                {/* Hover-only accent bar on the left edge */}
-                <span
-                  className="absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-primary via-primary/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                  aria-hidden
-                />
-
-                {/* Avatar */}
-                <div
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-[13px] font-semibold ${workerPalette(worker.display_name)}`}
-                  aria-hidden
-                >
-                  {getInitials(worker.display_name)}
-                </div>
-
-                {/* Identity */}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {worker.display_name}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
-                    {currency}
-                  </p>
-                </div>
-
-                {/* Rate */}
-                <div className="flex shrink-0 flex-col items-end leading-none">
-                  {hasRate ? (
-                    <>
-                      <span className="text-base font-semibold tabular-nums text-foreground">
-                        {rate}
-                      </span>
-                      <span className="mt-1 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70">
-                        per hour
-                      </span>
-                    </>
-                  ) : (
-                    <span className="rounded-full border border-dashed border-border/60 px-2 py-0.5 text-[10px] font-medium italic text-muted-foreground">
-                      No rate
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

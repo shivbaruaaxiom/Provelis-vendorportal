@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Copy, Mail, Pencil, SendHorizonal, Trash2, UserRoundPlus, Users } from 'lucide-react';
+import { Copy, Mail, Pencil, SendHorizonal, Trash2, UserRoundPlus } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -348,33 +348,36 @@ export function AxiomVendorUserManagement({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex items-center justify-between border-b px-6 py-4">
+      <div className="overflow-hidden border bg-card">
+        <div className="flex items-center justify-between border-b px-3 py-2">
           <div className="flex items-baseline gap-3">
-            <h2 className="text-base font-semibold text-foreground">Vendor users</h2>
+            <h2 className="ax-label text-foreground">Vendor users</h2>
             {vendor.users.length > 0 && (
-              <span className="text-sm text-muted-foreground">
-                {vendor.users.length} {vendor.users.length === 1 ? 'user' : 'users'}
+              <span className="text-[11px] text-muted-foreground">
+                {vendor.users.length} {vendor.users.length === 1 ? 'user' : 'users'} ·{' '}
+                {vendor.users.filter((u) => u.is_active).length} active
               </span>
             )}
           </div>
-          <Button onClick={() => setIsAddUserOpen(true)} size="sm">
-            <UserRoundPlus className="mr-1.5 size-4" />
+          <Button onClick={() => setIsAddUserOpen(true)} size="sm" className="h-7 px-2.5 text-xs">
+            <UserRoundPlus className="mr-1 size-3.5" />
             Add user
           </Button>
         </div>
 
         {vendor.users.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10">
-              <Users className="size-6 text-primary" />
-            </div>
-            <p className="text-base font-medium text-foreground">No vendor users yet</p>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">No vendor users yet.</span>{' '}
               Create the first admin user to give this vendor access to the portal.
             </p>
-            <Button className="mt-6" onClick={() => setIsAddUserOpen(true)}>
-              <UserRoundPlus className="mr-1.5 size-4" />
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setIsAddUserOpen(true)}
+            >
+              <UserRoundPlus className="mr-1 size-3.5" />
               Onboard first user
             </Button>
           </div>
@@ -628,8 +631,8 @@ export function AxiomVendorUserManagement({
                 <li>Start submitting invoices and tickets through the portal.</li>
               </ol>
 
-              <div className="mb-3 rounded-md border border-purple-200 bg-purple-50 p-3">
-                <p className="break-all font-mono text-xs text-purple-800">
+              <div className="mb-3 rounded-md border border-blue-200 bg-blue-50 p-3">
+                <p className="break-all font-mono text-xs text-blue-800">
                   {emailPreviewData.setupLink}
                 </p>
               </div>

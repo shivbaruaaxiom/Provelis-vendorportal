@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { HelpCircle, LogOut, Menu, Settings, ShieldCheck, User } from 'lucide-react';
-import axiomLogo from '@/assets/logo-axiom.webp';
+import { HelpCircle, Menu, Settings, ShieldCheck, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { getRoleLabel, type PortalRole } from '@/lib/session';
+import { SignOutMenuItem } from '@/components/auth/SignOutMenuItem';
 import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
 import { QuickbooksProductionExpiryIndicator } from '@/components/quickbooks/QuickbooksProductionExpiryIndicator';
 
@@ -37,7 +35,6 @@ export function Header({
   organization,
   title,
 }: HeaderProps) {
-  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const portalLabel = getRoleLabel(userRole);
   const helpHref = userRole === 'vendor' ? '/vendor/tickets' : '/axiom/integrations';
@@ -45,13 +42,6 @@ export function Header({
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  const handleSignOut = () => {
-    void fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
-      router.replace('/auth/login');
-      router.refresh();
-    });
-  };
 
   const initials = userName
     .split(' ')
@@ -61,7 +51,7 @@ export function Header({
     .slice(0, 2);
 
   return (
-    <header className="portal-header sticky top-0 z-40 flex h-16 items-center justify-between px-6">
+    <header className="portal-header z-40 flex h-16 shrink-0 items-center justify-between px-6">
       <div className="flex items-center gap-4">
         <Button
           variant="ghost"
@@ -72,18 +62,6 @@ export function Header({
         >
           <Menu className="h-5 w-5" />
         </Button>
-        <div className="flex items-center gap-3">
-          <Image
-            src={axiomLogo}
-            alt="Axiom Global Technologies"
-            height={32}
-            className="h-8 w-auto"
-          />
-          <div className="hidden sm:block">
-            <h1 className="text-lg font-semibold text-foreground">Vendor Portal</h1>
-            <p className="text-xs text-muted-foreground">{portalLabel}</p>
-          </div>
-        </div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -144,13 +122,7 @@ export function Header({
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="flex items-center gap-2 text-destructive focus:text-destructive"
-                onClick={handleSignOut}
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Sign out</span>
-              </DropdownMenuItem>
+              <SignOutMenuItem />
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (

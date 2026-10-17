@@ -1,20 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
-  Calendar,
   Check,
-  ChevronRight,
   ChevronsUpDown,
-  CircleDollarSign,
-  FileText,
-  Layers,
   ReceiptText,
   Search,
-  Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -79,18 +73,6 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : null;
 }
 
-function getInitials(name: string | null) {
-  if (!name) return '?';
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
 function formatEnvironmentLabel(environment: string | null) {
   if (!environment) return 'Unscoped';
   return environment.charAt(0).toUpperCase() + environment.slice(1).toLowerCase();
@@ -148,176 +130,91 @@ function paymentStatusTone(status: string) {
   }
 }
 
-function vendorPalette(name: string | null) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = name ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
-}
-
+/** One-line KPI cell — label and value sit inline at body-text size so the
+ *  numbers never get a panel of their own. */
 function SummaryStat({
   label,
   value,
-  icon,
-  accent,
+  tone = 'neutral',
 }: {
   label: string;
   value: string;
-  icon: React.ReactNode;
-  accent?: string;
+  tone?: 'neutral' | 'warning' | 'success';
 }) {
+  const valueColor =
+    tone === 'warning'
+      ? 'text-amber-700 dark:text-amber-400'
+      : tone === 'success'
+        ? 'text-emerald-700 dark:text-emerald-300'
+        : 'text-foreground';
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 py-3">
-      <div
-        className={`flex size-10 items-center justify-center rounded-xl ${accent ?? 'bg-primary/10 text-primary'}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="truncate text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
-          {label}
-        </p>
-        <p className="truncate text-base font-semibold text-foreground">
-          {value}
-        </p>
-      </div>
+    <div className="flex items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0">
+      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </span>
+      <span className={cn('text-sm font-bold tabular-nums', valueColor)}>{value}</span>
     </div>
   );
 }
 
 function BillRow({ bill }: { bill: AxiomBillListItem }) {
-  const total = toNumber(bill.total_amount);
+  const router = useRouter();
   const open = toNumber(bill.balance_amount);
   const isOpen = open > 0.001;
-  const paidRatio = total > 0 ? Math.min(1, (total - open) / total) : 0;
   const currency = bill.currency_code ?? 'USD';
   const dateLabel = formatDate(bill.txn_date);
+  const dueLabel = formatDate(bill.due_date);
+  const isOverdue =
+    isOpen && bill.due_date ? new Date(bill.due_date).getTime() < Date.now() : false;
 
   return (
-    <Link
-      href={`/axiom/bills/${encodeURIComponent(bill.qb_bill_id)}`}
-      className="group block"
+    <tr
+      onClick={() => router.push(`/axiom/bills/${encodeURIComponent(bill.qb_bill_id)}`)}
+      className="cursor-pointer transition-colors hover:bg-muted/40 [&_td]:px-3 [&_td]:py-2"
     >
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card/40 p-4 transition-all hover:border-primary/30 hover:bg-card hover:shadow-sm sm:flex-row sm:items-center sm:gap-4">
-        {/* Avatar */}
-        <div
-          className={`flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${vendorPalette(bill.vendor_name)}`}
-          aria-hidden
-        >
-          {getInitials(bill.vendor_name)}
+      <td className="whitespace-nowrap">
+        <span className="font-mono font-medium text-primary">
+          {bill.vendor_invoice_number || bill.doc_number || bill.qb_bill_id}
+        </span>
+      </td>
+      <td className="whitespace-nowrap text-muted-foreground">
+        {formatEnvironmentLabel(bill.qb_environment)}
+      </td>
+      <td className="text-foreground">{bill.vendor_name ?? 'Unknown vendor'}</td>
+      <td className="tabular-nums text-muted-foreground">{bill.line_count}</td>
+      <td className="whitespace-nowrap text-muted-foreground">{dateLabel ?? '—'}</td>
+      <td
+        className={`whitespace-nowrap tabular-nums ${
+          isOverdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-muted-foreground'
+        }`}
+      >
+        {dueLabel ?? '—'}
+      </td>
+      <td>
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <StatusBadge
+            status={mapVendorInvoiceStatusTone(bill.status)}
+            label={formatVendorInvoiceStatus(bill.status)}
+            size="sm"
+          />
+          <span
+            className={`inline-flex items-center border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${paymentStatusTone(bill.payment_status)}`}
+          >
+            {formatPaymentStatus(bill.payment_status)}
+          </span>
         </div>
-
-        {/* Primary info */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="inline-flex items-center gap-1.5 truncate text-sm font-semibold text-foreground">
-              <FileText className="size-3.5 shrink-0 text-muted-foreground/70" />
-              {bill.vendor_invoice_number ||
-                bill.doc_number ||
-                bill.qb_bill_id}
-            </p>
-            <StatusBadge
-              status={mapVendorInvoiceStatusTone(bill.status)}
-              label={formatVendorInvoiceStatus(bill.status)}
-              size="sm"
-            />
-            <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${paymentStatusTone(bill.payment_status)}`}
-            >
-              {formatPaymentStatus(bill.payment_status)}
-            </span>
-          </div>
-          <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-            {bill.vendor_name ?? 'Unknown vendor'}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {bill.doc_number &&
-              bill.doc_number !== bill.vendor_invoice_number && (
-                <>
-                  <span className="inline-flex items-center gap-1">
-                    <ReceiptText className="size-3" />
-                    Bill {bill.doc_number}
-                  </span>
-                  <span className="text-muted-foreground/40">•</span>
-                </>
-              )}
-            <span className="inline-flex items-center gap-1">
-              <Layers className="size-3" />
-              {bill.line_count} line{bill.line_count !== 1 ? 's' : ''}
-            </span>
-            {dateLabel && (
-              <>
-                <span className="text-muted-foreground/40">•</span>
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="size-3" />
-                  {dateLabel}
-                </span>
-              </>
-            )}
-            {bill.qb_environment && (
-              <>
-                <span className="text-muted-foreground/40">•</span>
-                <span className="inline-flex items-center gap-1">
-                  <Building2 className="size-3" />
-                  {formatEnvironmentLabel(bill.qb_environment)}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Amount */}
-        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
-          <div className="text-right">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70">
-              Total
-            </p>
-            <p className="text-sm font-semibold text-foreground">
-              {formatAmount(bill.total_amount, currency)}
-            </p>
-            {total > 0 && (
-              <div
-                className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-muted"
-                aria-hidden
-              >
-                <div
-                  className={`h-full transition-all ${
-                    isOpen ? 'bg-amber-400' : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${Math.max(paidRatio, isOpen ? 0 : 1) * 100}%` }}
-                />
-              </div>
-            )}
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70">
-              {isOpen ? 'Open' : 'Status'}
-            </p>
-            <p
-              className={`text-sm font-semibold ${
-                isOpen
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
-              }`}
-            >
-              {isOpen ? formatAmount(bill.balance_amount, currency) : 'Paid'}
-            </p>
-          </div>
-          <ChevronRight className="size-4 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-        </div>
-      </div>
-    </Link>
+      </td>
+      <td className="whitespace-nowrap text-right font-mono tabular-nums text-foreground">
+        {formatAmount(bill.total_amount, currency)}
+      </td>
+      <td
+        className={`whitespace-nowrap text-right font-mono tabular-nums ${
+          isOpen ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
+        }`}
+      >
+        {isOpen ? formatAmount(bill.balance_amount, currency) : 'Paid'}
+      </td>
+    </tr>
   );
 }
 
@@ -467,72 +364,32 @@ export function AxiomBillsPageClient() {
   }, [scopedBills]);
 
   return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
-          Axiom Billing
-        </p>
-        <div className="mt-2 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold text-foreground">Bills</h1>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-              Review QuickBooks bills created from approved invoices and open the
-              linked invoice when needed.
-            </p>
-            {isFetching ? (
-              <p className="mt-2 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-                Refreshing
-              </p>
-            ) : null}
-          </div>
-          <QuickbooksSyncButton
-            endpoint="/api/internal/quickbooks/sync/bills"
-            idleLabel="Sync Bills"
-            loadingLabel="Syncing Bills..."
-            successLabel="Bill sync completed"
-            onSuccess={() => invalidateAxiomBillList(queryClient)}
-          />
-        </div>
-      </section>
-
-      {/* Summary stats */}
+    <div className="space-y-3">
+      {/* Summary strip — one line, label + value inline, hairline-divided */}
       {!isInitialLoading && !errorMessage && resolvedBills.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <SummaryStat
-            label="Total bills"
-            value={String(scopedBills.length)}
-            icon={<ReceiptText className="size-5" />}
-          />
+        <div className="flex flex-wrap items-stretch border border-border bg-card">
+          <SummaryStat label="Total bills" value={String(scopedBills.length)} />
           <SummaryStat
             label="Open bills"
             value={String(totals.openCount)}
-            icon={<Wallet className="size-5" />}
-            accent="bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+            tone={totals.openCount > 0 ? 'warning' : 'neutral'}
           />
-          <SummaryStat
-            label="Total amount"
-            value={formatAmount(totals.total, totals.currency)}
-            icon={<CircleDollarSign className="size-5" />}
-            accent="bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400"
-          />
+          <SummaryStat label="Total amount" value={formatAmount(totals.total, totals.currency)} />
           <SummaryStat
             label="Open balance"
             value={formatAmount(totals.open, totals.currency)}
-            icon={<CircleDollarSign className="size-5" />}
-            accent={
-              totals.open > 0.001
-                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-            }
+            tone={totals.open > 0.001 ? 'warning' : 'success'}
           />
         </div>
       ) : null}
 
-      {/* Search + filter */}
-      {!isInitialLoading && !errorMessage && resolvedBills.length > 0 ? (
+      {/* Toolbar: search + filters left, count + sync right — no dedicated
+       *  action row, the sync button lives in this line. */}
+      {!isInitialLoading ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {!errorMessage && resolvedBills.length > 0 ? (
           <div className="flex flex-1 flex-col gap-3 sm:max-w-3xl sm:flex-row">
-            <div className="relative flex-1 sm:min-w-[220px]">
+            <div className="relative flex-1 sm:max-w-xs sm:min-w-[220px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search bills, vendors, invoices..."
@@ -658,12 +515,27 @@ export function AxiomBillsPageClient() {
               </SelectContent>
             </Select>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {(search || statusFilter.length > 0 || environmentFilter !== 'all') &&
-            filtered.length !== resolvedBills.length
-              ? `${filtered.length} of ${resolvedBills.length} bills`
-              : `${resolvedBills.length} bill${resolvedBills.length === 1 ? '' : 's'}`}
-          </p>
+          ) : (
+            <div />
+          )}
+          <div className="flex items-center gap-3">
+            {!errorMessage && resolvedBills.length > 0 ? (
+              <p className="whitespace-nowrap text-sm text-muted-foreground">
+                {(search || statusFilter.length > 0 || environmentFilter !== 'all') &&
+                filtered.length !== resolvedBills.length
+                  ? `${filtered.length} of ${resolvedBills.length} bills`
+                  : `${resolvedBills.length} bill${resolvedBills.length === 1 ? '' : 's'}`}
+              </p>
+            ) : null}
+            {isFetching ? <p className="ax-label">Refreshing</p> : null}
+            <QuickbooksSyncButton
+              endpoint="/api/internal/quickbooks/sync/bills"
+              idleLabel="Sync Bills"
+              loadingLabel="Syncing Bills..."
+              successLabel="Bill sync completed"
+              onSuccess={() => invalidateAxiomBillList(queryClient)}
+            />
+          </div>
         </div>
       ) : null}
 
@@ -702,10 +574,29 @@ export function AxiomBillsPageClient() {
           </Card>
         ) : (
           <>
-            <div className="space-y-2">
-              {paginated.map((bill) => (
-                <BillRow key={bill.qb_bill_id} bill={bill} />
-              ))}
+            <div className="overflow-hidden border border-border">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40">
+                    <tr className="[&_th]:px-3 [&_th]:py-2 [&_th]:text-left">
+                      <th className="ax-label">Bill</th>
+                      <th className="ax-label">Env</th>
+                      <th className="ax-label">Vendor</th>
+                      <th className="ax-label">Lines</th>
+                      <th className="ax-label">Date</th>
+                      <th className="ax-label">Due</th>
+                      <th className="ax-label">Status</th>
+                      <th className="ax-label text-right">Amount</th>
+                      <th className="ax-label text-right">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {paginated.map((bill) => (
+                      <BillRow key={bill.qb_bill_id} bill={bill} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             <PaginationFooter
               page={safePage}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BriefcaseBusiness, Search, UserRound, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -56,19 +56,14 @@ export function AxiomVendorWorkers({ vendor }: AxiomVendorWorkersProps) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-col gap-4 border-b p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <BriefcaseBusiness className="size-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-foreground">Workers</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isInitialLoading
-                ? 'Loading worker assignments...'
-                : `${workers.length} worker${workers.length === 1 ? '' : 's'} associated with this vendor.`}
-            </p>
-          </div>
+      <div className="flex flex-col gap-2 border-b px-3 py-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-baseline gap-3">
+          <h3 className="ax-label text-foreground">Workers</h3>
+          <span className="text-[11px] text-muted-foreground">
+            {isInitialLoading
+              ? 'Loading...'
+              : `${workers.length} worker${workers.length === 1 ? '' : 's'}`}
+          </span>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {isFetching && !isInitialLoading ? (
@@ -76,7 +71,7 @@ export function AxiomVendorWorkers({ vendor }: AxiomVendorWorkersProps) {
               Refreshing
             </p>
           ) : null}
-          <div className="relative w-full sm:w-80">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
@@ -105,16 +100,9 @@ export function AxiomVendorWorkers({ vendor }: AxiomVendorWorkersProps) {
       ) : errorMessage ? (
         <div className="p-6 text-sm text-destructive">{errorMessage}</div>
       ) : workers.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-          <div className="flex size-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <UserRound className="size-6" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">No workers found</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              This vendor does not have any workers linked yet.
-            </p>
-          </div>
+        <div className="px-3 py-3 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">No workers found.</span> This vendor
+          does not have any workers linked yet.
         </div>
       ) : visibleWorkers.length === 0 ? (
         <div className="p-6 text-sm text-muted-foreground">No workers match this search.</div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,6 +17,8 @@ interface AxiomInvoiceReviewActionsProps {
   hasUnresolvedExceptions: boolean;
   linkedTicketId?: string | null;
   qbBillId?: string | null;
+  /** Render buttons + hints inline on a single row (for a slim action bar). */
+  compact?: boolean;
 }
 
 export function AxiomInvoiceReviewActions({
@@ -24,6 +27,7 @@ export function AxiomInvoiceReviewActions({
   hasUnresolvedExceptions,
   linkedTicketId,
   qbBillId,
+  compact = false,
 }: AxiomInvoiceReviewActionsProps) {
   const router = useRouter();
   const { refreshInvoiceReviewCount } = useNotifications();
@@ -53,7 +57,7 @@ export function AxiomInvoiceReviewActions({
     setActionError(null);
     setIsApproving(true);
     try {
-      const response = await fetch(`/api/axiom/vendor-invoices/${encodeURIComponent(invoiceId)}/approve`, {
+      const response = await fetch(withBasePath(`/api/axiom/vendor-invoices/${encodeURIComponent(invoiceId)}/approve`), {
         method: 'POST',
       });
       const payload = (await response.json().catch(() => null)) as { detail?: string } | null;
@@ -85,7 +89,7 @@ export function AxiomInvoiceReviewActions({
 
     setIsSubmittingTicket(true);
     try {
-      const response = await fetch(`/api/axiom/vendor-invoices/${encodeURIComponent(invoiceId)}/ticket`, {
+      const response = await fetch(withBasePath(`/api/axiom/vendor-invoices/${encodeURIComponent(invoiceId)}/ticket`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -114,13 +118,24 @@ export function AxiomInvoiceReviewActions({
 
   return (
     <>
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={handleApprove} disabled={!canApprove || isApproving}>
+      <div
+        className={
+          compact
+            ? 'flex flex-wrap items-center gap-x-3 gap-y-2'
+            : 'space-y-3'
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size={compact ? 'sm' : 'default'}
+            onClick={handleApprove}
+            disabled={!canApprove || isApproving}
+          >
             {isApproving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Approve invoice
           </Button>
           <Button
+            size={compact ? 'sm' : 'default'}
             variant="secondary"
             onClick={() => {
               setTicketError(null);
@@ -131,20 +146,22 @@ export function AxiomInvoiceReviewActions({
             {linkedTicketId ? 'Update ticket' : 'Raise ticket'}
           </Button>
           {qbBillId ? (
-            <Button asChild variant="outline">
+            <Button asChild size={compact ? 'sm' : 'default'} variant="outline">
               <Link href={`/axiom/bills/${encodeURIComponent(qbBillId)}`}>View bill</Link>
             </Button>
           ) : null}
         </div>
-        {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
+        {actionError ? (
+          <p className="text-sm text-destructive">{actionError}</p>
+        ) : null}
         {hasUnresolvedExceptions ? (
-          <p className="text-sm text-muted-foreground">
-            Resolve or explicitly approve all exception lines before approving the invoice.
+          <p className="text-xs text-muted-foreground">
+            Resolve or approve all exception lines before approving.
           </p>
         ) : null}
         {qbBillId ? (
-          <p className="text-sm text-muted-foreground">
-            Invoice already has a QuickBooks bill: {qbBillId}.
+          <p className="text-xs text-muted-foreground">
+            Already billed in QuickBooks: {qbBillId}.
           </p>
         ) : null}
       </div>

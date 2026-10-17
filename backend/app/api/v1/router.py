@@ -1,15 +1,24 @@
 from fastapi import APIRouter
 
+from app.api.v1.endpoints.aca_compliance import router as aca_compliance_router
 from app.api.v1.endpoints.dashboard import router as dashboard_router
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.internal_auth import router as internal_auth_router
+from app.api.v1.endpoints.jobdiva import router as jobdiva_router
 from app.api.v1.endpoints.quickbooks import router as quickbooks_router
+from app.api.v1.endpoints.sourcing import router as sourcing_router
+from app.api.v1.endpoints.surveys import router as surveys_router
 from app.api.v1.endpoints.tickets import router as tickets_router
 from app.api.v1.endpoints.vendors import router as vendors_router
 from app.api.v1.endpoints.vendor_compliance_documents import (
     router as vendor_compliance_documents_router,
 )
+from app.api.v1.endpoints.vendor_change_requests import (
+    router as vendor_change_requests_router,
+)
 from app.api.v1.endpoints.vendor_invoices import router as vendor_invoices_router
+from app.api.v1.endpoints.vendor_onboarding import router as vendor_onboarding_router
+from app.api.v1.endpoints.vendor_scorecards import router as vendor_scorecards_router
 from app.api.v1.endpoints.ws import router as ws_router
 
 router = APIRouter()
@@ -44,6 +53,34 @@ router.include_router(
     tags=["vendor-invoices"],
 )
 router.include_router(
+    vendor_onboarding_router,
+    tags=["vendor-onboarding"],
+)
+router.include_router(
+    vendor_change_requests_router,
+    tags=["vendor-change-requests"],
+)
+router.include_router(
+    vendor_scorecards_router,
+    tags=["vendor-scorecards"],
+)
+router.include_router(
     dashboard_router,
     tags=["dashboard"],
+)
+router.include_router(
+    jobdiva_router,
+    tags=["jobdiva-sourcing"],
+)
+router.include_router(
+    sourcing_router,
+    tags=["candidate-sourcing"],
+)
+router.include_router(
+    surveys_router,
+    tags=["vendor-survey"],
+)
+router.include_router(
+    aca_compliance_router,
+    tags=["aca-compliance"],
 )

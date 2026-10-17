@@ -279,6 +279,16 @@ class QuickbooksVendorSyncService:
             ),
             "currency_code": self._extract_nested_str(raw_vendor, "CurrencyRef", "value"),
             "payment_terms_text": self._extract_nested_str(raw_vendor, "TermRef", "name"),
+            "qb_bill_addr_line1": self._extract_nested_str(raw_vendor, "BillAddr", "Line1"),
+            "qb_bill_addr_line2": self._extract_nested_str(raw_vendor, "BillAddr", "Line2"),
+            "qb_bill_addr_city": self._extract_nested_str(raw_vendor, "BillAddr", "City"),
+            "qb_bill_addr_country_sub_division_code": self._extract_nested_str(
+                raw_vendor, "BillAddr", "CountrySubDivisionCode"
+            ),
+            "qb_bill_addr_postal_code": self._extract_nested_str(
+                raw_vendor, "BillAddr", "PostalCode"
+            ),
+            "qb_bill_addr_country": self._extract_nested_str(raw_vendor, "BillAddr", "Country"),
             "vendor_name": vendor_name,
             "status": VendorStatus.ACTIVE
             if qb_active is not False

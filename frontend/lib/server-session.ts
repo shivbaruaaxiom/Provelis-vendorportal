@@ -15,6 +15,8 @@ interface SessionResponse {
   role: string;
   organization: string;
   title: string;
+  vendor_id?: string | null;
+  internal_user_id?: string | null;
 }
 
 export function buildLoginRedirectPath(nextPath?: string) {
@@ -67,6 +69,8 @@ export async function getSession(): Promise<PortalProfile | null> {
     email: session.email,
     organization: session.organization,
     title: session.title,
+    vendorId: session.vendor_id ?? undefined,
+    internalUserId: session.internal_user_id ?? undefined,
   };
 }
 

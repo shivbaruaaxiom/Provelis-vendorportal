@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -41,7 +42,7 @@ function VendorSetupForm() {
       }
 
       try {
-        const response = await fetch(`/api/auth/vendor-setup?token=${encodeURIComponent(token)}`, {
+        const response = await fetch(withBasePath(`/api/auth/vendor-setup?token=${encodeURIComponent(token)}`), {
           headers: { Accept: 'application/json' },
         });
         const payload = (await response.json()) as VendorSetupContext & { detail?: string };
@@ -88,7 +89,7 @@ function VendorSetupForm() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/auth/vendor-setup', {
+      const response = await fetch(withBasePath('/api/auth/vendor-setup'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

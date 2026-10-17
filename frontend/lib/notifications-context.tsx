@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -56,7 +57,7 @@ export function NotificationProvider({ children, userRole }: NotificationProvide
     }
 
     try {
-      const res = await fetch('/api/axiom/notifications/invoice-review/unread-count');
+      const res = await fetch(withBasePath('/api/axiom/notifications/invoice-review/unread-count'));
       if (!res.ok) return;
       const data = (await res.json()) as { unread_count?: number };
       if (typeof data.unread_count === 'number') {
@@ -80,7 +81,7 @@ export function NotificationProvider({ children, userRole }: NotificationProvide
     }
 
     try {
-      const res = await fetch(url);
+      const res = await fetch(withBasePath(url));
       if (!res.ok) return;
       const data = (await res.json()) as { unread_count?: number };
       if (typeof data.unread_count === 'number') {
@@ -101,7 +102,7 @@ export function NotificationProvider({ children, userRole }: NotificationProvide
           : null;
     if (!url) return;
 
-    fetch(url)
+    fetch(withBasePath(url))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { unread_count: number } | null) => {
         if (data && typeof data.unread_count === 'number') {
@@ -194,7 +195,7 @@ export function NotificationProvider({ children, userRole }: NotificationProvide
     // server-side in the httpOnly cookie; only the ticket touches JS.
     let ticket: string | null = null;
     try {
-      const res = await fetch('/api/ws-token');
+      const res = await fetch(withBasePath('/api/ws-token'));
       if (!res.ok) return;
       const body = (await res.json()) as { ticket: string | null };
       ticket = body.ticket;

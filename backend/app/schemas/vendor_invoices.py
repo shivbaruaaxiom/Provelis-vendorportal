@@ -140,6 +140,13 @@ class InvoiceLifecycleEventItem(BaseModel):
     is_internal_only: bool = False
 
 
+class PaymentTimelineStage(BaseModel):
+    key: str
+    label: str
+    state: Literal["completed", "current", "upcoming", "blocked"]
+    occurred_at: datetime | None = None
+
+
 class AxiomInvoiceDetailResponse(BaseModel):
     invoice_id: UUID
     vendor_invoice_number: str
@@ -328,6 +335,7 @@ class VendorInvoiceDetailResponse(BaseModel):
     linked_ticket_number: str | None = None
     linked_ticket_status: str | None = None
     can_resubmit: bool = False
+    payment_timeline: list[PaymentTimelineStage] = []
     lifecycle_events: list[InvoiceLifecycleEventItem] = []
     lines: list[VendorInvoiceDetailLineItem]
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, Loader2, Paperclip, Upload } from 'lucide-react';
@@ -124,7 +125,7 @@ export function VendorCorrectInvoiceForm({ invoice }: VendorCorrectInvoiceFormPr
     if (!canChangePeriod) return;
     const primaryWorker = uniqueWorkers[0];
     setPeriodsLoading(true);
-    fetch(`/api/vendor/workers/${primaryWorker.worker_id}/billing-periods`)
+    fetch(withBasePath(`/api/vendor/workers/${primaryWorker.worker_id}/billing-periods`))
       .then((r) => r.json())
       .then((data: { periods?: BillingPeriodOption[] }) => {
         setAvailablePeriods(data.periods ?? []);
@@ -323,20 +324,12 @@ export function VendorCorrectInvoiceForm({ invoice }: VendorCorrectInvoiceFormPr
         )}
       </div>
 
-      {/* Title */}
-      <section>
-        <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
-          Vendor Correction
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold text-foreground">
-          Correct invoice {invoice.vendor_invoice_number}
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          {isPeriodReplacement
-            ? 'Select the correct billing period below. New weekly lines will be generated for you to enter hours against.'
-            : 'This invoice already exists in the system. Update the incorrect weekly hours below and resubmit the same invoice instead of creating a new one.'}
-        </p>
-      </section>
+      {/* Contextual guidance */}
+      <p className="text-sm text-muted-foreground">
+        {isPeriodReplacement
+          ? 'Select the correct billing period below. New weekly lines will be generated for you to enter hours against.'
+          : 'This invoice already exists in the system. Update the incorrect weekly hours below and resubmit the same invoice instead of creating a new one.'}
+      </p>
 
       {/* Invoice meta + warning */}
       <Card className="p-6">

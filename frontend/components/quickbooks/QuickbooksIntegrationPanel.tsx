@@ -4,23 +4,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
-  Building2,
   CheckCircle2,
   ExternalLink,
-  Hash,
   KeyRound,
-  Link2,
   LoaderCircle,
   LogOut,
   RefreshCw,
   ShieldCheck,
   TestTube2,
-  Timer,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 interface QuickbooksConnectionResponse {
   id: string;
@@ -109,7 +106,6 @@ async function fetchProxyJson<T>(path: string, init?: RequestInit): Promise<T> {
 export function QuickbooksIntegrationPanel({
   environment = 'sandbox',
   title,
-  description,
 }: QuickbooksIntegrationPanelProps) {
   const [status, setStatus] = useState<QuickbooksStatusResponse | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
@@ -124,19 +120,16 @@ export function QuickbooksIntegrationPanel({
   const isConnected = Boolean(status?.connected && status.connection);
   const environmentLabel = environment === 'production' ? 'Production' : 'Sandbox';
   const cardTitle = title ?? `QuickBooks ${environmentLabel}`;
-  const cardDescription = description ?? 'Accounting & invoicing';
   const environmentQuery = `environment=${encodeURIComponent(environment)}`;
 
   const isProduction = environment === 'production';
   const envAccent = isProduction
     ? {
-        stripe: 'from-emerald-400 via-emerald-500 to-teal-500',
         chipClass:
           'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400',
         EnvIcon: ShieldCheck,
       }
     : {
-        stripe: 'from-amber-400 via-amber-500 to-orange-500',
         chipClass:
           'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400',
         EnvIcon: TestTube2,
@@ -349,159 +342,125 @@ export function QuickbooksIntegrationPanel({
 
   const EnvIcon = envAccent.EnvIcon;
 
-  return (
-    <Card className="relative overflow-hidden p-0">
-      {/* Top accent stripe — distinguishes Production (emerald) from Sandbox (amber) */}
-      <div
-        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${envAccent.stripe}`}
-        aria-hidden
-      />
+  const details = isConnected && status?.connection
+    ? [
+        { label: 'Environment', value: status.connection.environment, mono: false, capitalize: true },
+        { label: 'Realm ID', value: status.connection.realm_id, mono: true },
+        { label: 'Connected', value: formatDateTime(status.connection.connected_at), mono: false },
+        {
+          label: 'Refresh token expires',
+          value: formatDateTime(status.connection.refresh_token_expires_at),
+          mono: false,
+        },
+      ]
+    : [];
 
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 pb-4 pt-5">
-        <div className="flex items-center gap-3">
-          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#2CA01C]/10 ring-1 ring-inset ring-[#2CA01C]/20">
-            <svg viewBox="0 0 24 24" className="size-6" fill="#2CA01C">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.5 14.5c-2.49 0-4.5-2.01-4.5-4.5s2.01-4.5 4.5-4.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5-1.5.67-1.5 1.5.67 1.5 1.5 1.5 1.5-.67 1.5-1.5.67-1.5 1.5-1.5 1.5.67 1.5 1.5c0 2.49-2.01 4.5-4.5 4.5zm3-1.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5-1.5.67-1.5 1.5-.67 1.5-1.5 1.5-1.5-.67-1.5-1.5c0-2.49 2.01-4.5 4.5-4.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5z" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-base font-semibold text-foreground">
-              {cardTitle}
-            </p>
-            <p className="text-xs text-muted-foreground">{cardDescription}</p>
-          </div>
+  return (
+    <Card className="overflow-hidden p-0">
+      {/* Header — one line: logo + title | env + connection chips */}
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="#2CA01C" aria-hidden>
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.5 14.5c-2.49 0-4.5-2.01-4.5-4.5s2.01-4.5 4.5-4.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5-1.5.67-1.5 1.5.67 1.5 1.5 1.5 1.5-.67 1.5-1.5.67-1.5 1.5-1.5 1.5.67 1.5 1.5c0 2.49-2.01 4.5-4.5 4.5zm3-1.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5-1.5.67-1.5 1.5-.67 1.5-1.5 1.5-1.5-.67-1.5-1.5c0-2.49 2.01-4.5 4.5-4.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5z" />
+          </svg>
+          <p className="ax-label truncate text-foreground">{cardTitle}</p>
         </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${envAccent.chipClass}`}
-          >
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className={cn('inline-flex items-center gap-1 border px-2 py-0.5 text-[10px] font-medium', envAccent.chipClass)}>
             <EnvIcon className="size-3" />
             {environmentLabel}
           </span>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${connectionChipClass}`}
-          >
-            <span
-              className={`inline-block size-1.5 rounded-full ${
-                isConnected ? 'bg-emerald-500' : 'bg-muted-foreground'
-              } ${isConnected ? 'animate-pulse' : ''}`}
-            />
+          <span className={cn('inline-flex items-center border px-2 py-0.5 text-[10px] font-medium', connectionChipClass)}>
             {isConnected ? 'Connected' : 'Not connected'}
           </span>
         </div>
       </div>
 
       {/* Body */}
-      <div className="space-y-4 px-5 py-5">
+      <div className="space-y-3 p-3">
         {isLoadingStatus ? (
-          <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/60 bg-background px-4 py-6 text-sm text-muted-foreground">
+          <p className="flex items-center gap-2 border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin text-primary" />
-            Checking connection...
-          </div>
+            Checking connection…
+          </p>
         ) : isConnected && status?.connection ? (
           <>
-            {/* Connection details */}
-            <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/40 sm:grid-cols-2">
-              <DetailRow
-                icon={<Building2 className="size-3.5" />}
-                label="Environment"
-                value={
-                  <span className="capitalize">
-                    {status.connection.environment}
-                  </span>
-                }
-              />
-              <DetailRow
-                icon={<Hash className="size-3.5" />}
-                label="Realm ID"
-                value={
-                  <span className="font-mono text-[13px]">
-                    {status.connection.realm_id}
-                  </span>
-                }
-              />
-              <DetailRow
-                icon={<Link2 className="size-3.5" />}
-                label="Connected"
-                value={formatDateTime(status.connection.connected_at)}
-              />
-              <DetailRow
-                icon={<KeyRound className="size-3.5" />}
-                label="Refresh token expires"
-                value={formatDateTime(
-                  status.connection.refresh_token_expires_at,
-                )}
-              />
+            {/* Connection details — dense divided rows */}
+            <dl className="divide-y divide-border border border-border text-sm">
+              {details.map((row) => (
+                <div key={row.label} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                  <dt className="ax-label shrink-0 text-muted-foreground">{row.label}</dt>
+                  <dd
+                    className={cn(
+                      'truncate text-right font-medium text-foreground',
+                      row.mono && 'font-mono text-xs',
+                      row.capitalize && 'capitalize',
+                    )}
+                    title={row.value}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
             </dl>
 
             {/* Access token countdown */}
             {accessExpiry && (
-              <div className="rounded-xl border border-border/60 bg-background p-4">
+              <div className="border border-border bg-background p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-widest text-muted-foreground/70">
-                    <Timer className="size-3.5" />
-                    Access token
-                  </div>
+                  <span className="ax-label text-muted-foreground">Access token</span>
                   <span
-                    className={`text-sm font-semibold tabular-nums ${
+                    className={cn(
+                      'text-sm font-semibold tabular-nums',
                       accessExpiry.isExpired
                         ? 'text-red-600 dark:text-red-400'
                         : accessExpiry.ratio < 0.2
                           ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                    }`}
+                          : 'text-emerald-600 dark:text-emerald-400',
+                    )}
                   >
                     {accessExpiry.isExpired
                       ? 'Expired'
                       : `Expires in ${formatTokenRemaining(accessExpiry.remainingMs)}`}
                   </span>
                 </div>
-                <div
-                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-                  aria-hidden
-                >
+                <div className="mt-2 h-1.5 overflow-hidden bg-muted" aria-hidden>
                   <div
-                    className={`h-full transition-all duration-500 ${
+                    className={cn(
+                      'h-full transition-all duration-500',
                       accessExpiry.isExpired
                         ? 'bg-red-500'
                         : accessExpiry.ratio < 0.2
                           ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                    }`}
+                          : 'bg-emerald-500',
+                    )}
                     style={{ width: `${accessExpiry.ratio * 100}%` }}
                   />
                 </div>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {formatDateTime(
-                    status.connection.access_token_expires_at,
-                  )}
+                  {formatDateTime(status.connection.access_token_expires_at)}
                 </p>
               </div>
             )}
           </>
         ) : (
-          <div className="flex items-start gap-3 rounded-xl border border-dashed border-border/60 bg-muted/20 px-4 py-4">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-muted-foreground/60" />
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                No QuickBooks {environmentLabel.toLowerCase()} connection
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Connect your QuickBooks account to sync invoices and payments.
-              </p>
-            </div>
-          </div>
+          <p className="border border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              No QuickBooks {environmentLabel.toLowerCase()} connection.
+            </span>{' '}
+            Connect your QuickBooks account to sync invoices and payments.
+          </p>
         )}
 
         {/* Health check result */}
         {healthResult && (
           <div
-            className={`rounded-xl border px-4 py-3 text-sm ${
+            className={cn(
+              'border px-3 py-2 text-sm',
               healthResult.healthy
                 ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
-                : 'border-red-200 bg-red-50/60 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300'
-            }`}
+                : 'border-red-200 bg-red-50/60 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300',
+            )}
           >
             <div className="flex items-start gap-2">
               {healthResult.healthy ? (
@@ -511,20 +470,15 @@ export function QuickbooksIntegrationPanel({
               )}
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {healthResult.healthy
-                    ? 'API reachable'
-                    : 'Health check failed'}
-                  {healthResult.healthy &&
-                    getCompanyName(healthResult.company_info) && (
-                      <span className="ml-1 font-normal opacity-75">
-                        · {getCompanyName(healthResult.company_info)}
-                      </span>
-                    )}
+                  {healthResult.healthy ? 'API reachable' : 'Health check failed'}
+                  {healthResult.healthy && getCompanyName(healthResult.company_info) && (
+                    <span className="ml-1 font-normal opacity-75">
+                      · {getCompanyName(healthResult.company_info)}
+                    </span>
+                  )}
                 </p>
                 {healthResult.error_detail && (
-                  <p className="mt-1 text-xs opacity-80">
-                    {healthResult.error_detail}
-                  </p>
+                  <p className="mt-1 text-xs opacity-80">{healthResult.error_detail}</p>
                 )}
                 <p className="mt-1 text-[11px] opacity-60">
                   Checked {formatDateTime(healthResult.checked_at)}
@@ -535,17 +489,12 @@ export function QuickbooksIntegrationPanel({
         )}
 
         {/* Action buttons */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button
-            size="sm"
-            onClick={handleConnect}
-            disabled={isConnecting}
-            className="gap-1.5"
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={handleConnect} disabled={isConnecting} className="gap-1.5">
             {isConnecting ? (
               <>
                 <LoaderCircle className="size-3.5 animate-spin" />
-                Connecting...
+                Connecting…
               </>
             ) : isConnected ? (
               <>
@@ -571,12 +520,12 @@ export function QuickbooksIntegrationPanel({
                 {isRefreshing ? (
                   <>
                     <LoaderCircle className="size-3.5 animate-spin" />
-                    Refreshing...
+                    Refreshing…
                   </>
                 ) : (
                   <>
                     <KeyRound className="size-3.5" />
-                    Refresh Token
+                    Refresh token
                   </>
                 )}
               </Button>
@@ -590,60 +539,38 @@ export function QuickbooksIntegrationPanel({
                 {isCheckingHealth ? (
                   <>
                     <LoaderCircle className="size-3.5 animate-spin" />
-                    Checking...
+                    Checking…
                   </>
                 ) : (
                   <>
                     <Activity className="size-3.5" />
-                    Check Health
+                    Check health
                   </>
                 )}
               </Button>
-              <div className="ml-auto">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isDisconnecting}
-                  onClick={handleDisconnect}
-                  className="gap-1.5 text-muted-foreground hover:text-destructive"
-                >
-                  {isDisconnecting ? (
-                    <>
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                      Disconnecting...
-                    </>
-                  ) : (
-                    <>
-                      <LogOut className="size-3.5" />
-                      Disconnect
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isDisconnecting}
+                onClick={handleDisconnect}
+                className="ml-auto gap-1.5 text-muted-foreground hover:text-destructive"
+              >
+                {isDisconnecting ? (
+                  <>
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                    Disconnecting…
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="size-3.5" />
+                    Disconnect
+                  </>
+                )}
+              </Button>
             </>
           )}
         </div>
       </div>
     </Card>
-  );
-}
-
-function DetailRow({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-0.5 bg-background px-4 py-3">
-      <dt className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-        {icon}
-        {label}
-      </dt>
-      <dd className="truncate text-sm font-medium text-foreground">{value}</dd>
-    </div>
   );
 }

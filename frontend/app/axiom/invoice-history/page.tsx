@@ -84,20 +84,10 @@ export default async function AxiomInvoiceHistoryPage() {
   const initialHistory = await loadInvoiceHistory();
 
   return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">Axiom Reference</p>
-        <h1 className="mt-2 text-3xl font-semibold text-foreground">Invoice history</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Review approved, processed, rejected, and prior invoices without mixing them into the
-          active review queue.
-        </p>
-      </section>
-      <AxiomInvoiceReviewWorkbench
-        initialPendingInvoices={initialHistory.invoices}
-        initialPendingError={initialHistory.error}
-        mode="history"
-      />
-    </div>
+    <AxiomInvoiceReviewWorkbench
+      initialPendingInvoices={initialHistory.invoices}
+      initialPendingError={initialHistory.error}
+      mode="history"
+    />
   );
 }

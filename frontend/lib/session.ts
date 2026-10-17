@@ -6,10 +6,18 @@ export interface PortalProfile {
   email: string;
   organization: string;
   title: string;
+  // Identifiers threaded through for the ACA e-signature module: vendorId scopes
+  // a logged-in vendor's agreements; internalUserId attributes staff actions.
+  // Both come straight from the backend /session/me payload.
+  vendorId?: string;
+  internalUserId?: string;
 }
 
 export const AUTH_TOKEN_COOKIE_NAME = 'vp_auth_token';
 export const SESSION_EXPIRED_REASON = 'session-expired';
+// Clerk authenticated the user, but no linked portal user exists in our DB
+// (strict linking). Shown on the login page after a rejected Clerk sign-in.
+export const NOT_PROVISIONED_REASON = 'not-provisioned';
 
 export const publicAuthPaths = [
   '/auth/login',

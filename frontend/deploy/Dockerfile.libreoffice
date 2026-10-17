@@ -1,0 +1,50 @@
+# Frontend image WITH LibreOffice, for ACA signed-agreement PDF rendering.
+#
+# The ACA module converts the executed DOCX → PDF via LibreOffice headless
+# (frontend/lib/aca/convertDocxToPdf.ts). The default Azure App Service Node
+# runtime has no LibreOffice, so the delivered copy falls back to .docx. Deploy
+# this image (App Service custom container, or any container host) to get PDFs.
+#
+# Build context = the `frontend/` directory:
+#   docker build -f deploy/Dockerfile.libreoffice -t axiom-frontend:libreoffice .
+#
+# Mirrors the standalone packaging the CI workflow already does
+# (.next/standalone + .next/static + public) and starts the same way
+# (node server.js on PORT 8080).
+
+# ---- build stage ----
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+# NEXT_PUBLIC_* are build-time public vars. Pass the backend URL at build:
+#   --build-arg NEXT_PUBLIC_BACKEND_URL=https://axiom-backend-prod01...
+ARG NEXT_PUBLIC_BACKEND_URL
+ENV NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL}
+RUN npm run build
+
+# ---- runtime stage ----
+FROM node:22-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+
+# LibreOffice Writer + common fonts for faithful DOCX→PDF. Installs `soffice`
+# on PATH, which convertDocxToPdf.ts picks up automatically (no LIBREOFFICE_PATH
+# needed). DejaVu/Liberation cover the SSA template's fonts.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libreoffice-core libreoffice-writer \
+      fonts-dejavu fonts-liberation \
+ && rm -rf /var/lib/apt/lists/*
+
+# Standalone Next output (same files the CI workflow assembles).
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+# ACA SSA template (read at runtime via process.cwd()/templates).
+COPY --from=build /app/templates ./templates
+
+ENV HOSTNAME=0.0.0.0 PORT=8080
+EXPOSE 8080
+CMD ["node", "server.js"]

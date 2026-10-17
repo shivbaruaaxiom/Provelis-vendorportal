@@ -72,32 +72,6 @@ function humanizeLabel(value: string | null) {
     .join(' ');
 }
 
-function getInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || '?';
-}
-
-function vendorAvatarPalette(name: string) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) {
-    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  }
-  return palettes[hash % palettes.length];
-}
-
 function formatTermsSummary(term: AxiomVendorTerm) {
   if (term.payment_terms_text) return term.payment_terms_text;
   if (term.payment_terms_days !== null) return `Net ${term.payment_terms_days}`;
@@ -115,70 +89,61 @@ function formatEnvironmentLabel(environment: string | null) {
   return environment.charAt(0).toUpperCase() + environment.slice(1).toLowerCase();
 }
 
+const STATUS_PILL =
+  'inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider';
+
 function StatusBadge({ status }: { status: string }) {
   const isActive = status === 'ACTIVE';
   return (
-    <Badge
-      className={
+    <span
+      className={`${STATUS_PILL} ${
         isActive
-          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
-          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400'
-      }
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+          : 'border-destructive/30 bg-destructive/10 text-destructive'
+      }`}
     >
       <span
-        className={`mr-1 inline-block size-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-red-500'}`}
+        className={`inline-block size-1.5 ${isActive ? 'bg-emerald-500' : 'bg-destructive'}`}
       />
       {status.charAt(0) + status.slice(1).toLowerCase()}
-    </Badge>
+    </span>
   );
 }
 
 function QbStatusChip({ active }: { active: boolean | null }) {
   if (active === null) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-        <CircleDot className="size-2.5" />
-        QB Unknown
-      </span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={`${STATUS_PILL} border-border bg-muted text-muted-foreground cursor-help`}>
+            <CircleDot className="size-2.5" />
+            QB
+          </span>
+        </TooltipTrigger>
+        <TooltipContent onClick={(e) => e.stopPropagation()}>
+          QuickBooks status unknown
+        </TooltipContent>
+      </Tooltip>
     );
   }
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-        active
-          ? 'bg-muted/60 text-muted-foreground'
-          : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-      }`}
-    >
-      <CircleDot className="size-2.5" />
-      QB {active ? 'Active' : 'Inactive'}
-    </span>
-  );
-}
-
-function ContactCell({ vendor }: { vendor: AxiomVendorListItem }) {
-  if (!vendor.qb_primary_email && !vendor.qb_primary_phone) {
-    return (
-      <span className="text-xs italic text-muted-foreground/60">
-        No QuickBooks contact
-      </span>
-    );
-  }
-  return (
-    <div className="space-y-1">
-      {vendor.qb_primary_email && (
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Mail className="size-3 shrink-0 text-muted-foreground/60" />
-          <span className="truncate">{vendor.qb_primary_email}</span>
-        </div>
-      )}
-      {vendor.qb_primary_phone && (
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Phone className="size-3 shrink-0 text-muted-foreground/60" />
-          <span>{vendor.qb_primary_phone}</span>
-        </div>
-      )}
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={`${STATUS_PILL} cursor-help ${
+            active
+              ? 'border-border bg-muted/70 text-muted-foreground'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+          }`}
+        >
+          <CircleDot className="size-2.5" />
+          QB
+        </span>
+      </TooltipTrigger>
+      <TooltipContent onClick={(e) => e.stopPropagation()}>
+        QuickBooks {active ? 'Active' : 'Inactive'}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -186,7 +151,10 @@ function UserCountCell({ total, active }: { total: number; active: number }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/30 px-2 py-0.5 text-xs">
+        <div 
+          className="inline-flex items-center gap-1 border border-border/60 bg-muted/30 px-2 py-0.5 text-xs cursor-help"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Users className="size-3 text-muted-foreground/70" />
           <span className="font-semibold text-foreground">{total}</span>
           {total > 0 && (
@@ -196,7 +164,7 @@ function UserCountCell({ total, active }: { total: number; active: number }) {
           )}
         </div>
       </TooltipTrigger>
-      <TooltipContent>
+      <TooltipContent onClick={(e) => e.stopPropagation()}>
         {total} total users, {active} active
       </TooltipContent>
     </Tooltip>
@@ -270,20 +238,13 @@ function VendorInfoPanel({
   return (
     <div className="overflow-hidden rounded-xl border border-border/60 bg-background shadow-sm">
       <div className="flex items-center justify-between gap-3 border-b border-border/40 bg-muted/30 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Building2 className="size-4" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-foreground">
-              Vendor information
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Core profile synced from QuickBooks
-            </p>
-          </div>
+        <div>
+          <p className="ax-label">Profile</p>
+          <p className="text-sm font-semibold text-foreground">
+            Vendor information
+          </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-1 text-xs">
+        <div className="inline-flex items-center gap-1.5 border border-border/60 bg-background px-2.5 py-1 text-xs">
           <Users className="size-3.5 text-muted-foreground/70" />
           <span className="font-semibold">{userCount}</span>
           <span className="text-muted-foreground">
@@ -298,7 +259,7 @@ function VendorInfoPanel({
             key={row.label}
             className="flex flex-col gap-0.5 bg-background px-4 py-3"
           >
-            <dt className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
+            <dt className="inline-flex items-center gap-1.5 ax-label">
               {row.icon}
               {row.label}
             </dt>
@@ -379,7 +340,7 @@ function VendorTermsPanel({ terms }: { terms: AxiomVendorTerm[] }) {
 
           <div className="grid grid-cols-2 gap-px border-t border-border/40 bg-border/40 sm:grid-cols-4">
             <div className="bg-background px-4 py-3">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
+              <p className="ax-label">
                 Release basis
               </p>
               <p className="mt-0.5 text-sm font-medium text-foreground">
@@ -387,7 +348,7 @@ function VendorTermsPanel({ terms }: { terms: AxiomVendorTerm[] }) {
               </p>
             </div>
             <div className="bg-background px-4 py-3">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
+              <p className="ax-label">
                 Billing
               </p>
               <p className="mt-0.5 text-sm font-medium text-foreground">
@@ -395,7 +356,7 @@ function VendorTermsPanel({ terms }: { terms: AxiomVendorTerm[] }) {
               </p>
             </div>
             <div className="bg-background px-4 py-3">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
+              <p className="ax-label">
                 Payout policy
               </p>
               <p className="mt-0.5 text-sm font-medium text-foreground">
@@ -403,7 +364,7 @@ function VendorTermsPanel({ terms }: { terms: AxiomVendorTerm[] }) {
               </p>
             </div>
             <div className="bg-background px-4 py-3">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
+              <p className="ax-label">
                 Currency
               </p>
               <p className="mt-0.5 text-sm font-medium text-foreground">
@@ -438,6 +399,7 @@ function VendorTermsPanel({ terms }: { terms: AxiomVendorTerm[] }) {
 
 interface VendorTableProps {
   vendors: AxiomVendorListItem[];
+  toolbarAction?: React.ReactNode;
 }
 
 const VENDOR_ENVIRONMENT_FILTER_STORAGE_KEY =
@@ -452,7 +414,7 @@ function getInitialEnvironmentFilter() {
 
 const VENDOR_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 
-export default function VendorTable({ vendors }: VendorTableProps) {
+export default function VendorTable({ vendors, toolbarAction }: VendorTableProps) {
   const [search, setSearch] = useState('');
   const [environmentFilter, setEnvironmentFilter] = useState(
     getInitialEnvironmentFilter,
@@ -575,12 +537,15 @@ export default function VendorTable({ vendors }: VendorTableProps) {
             </SelectContent>
           </Select>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {(search || environmentFilter !== 'all') &&
-          filtered.length !== vendors.length
-            ? `${filtered.length} of ${vendors.length} vendors`
-            : `${vendors.length} vendors`}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground">
+            {(search || environmentFilter !== 'all') &&
+            filtered.length !== vendors.length
+              ? `${filtered.length} of ${vendors.length} vendors`
+              : `${vendors.length} vendors`}
+          </p>
+          {toolbarAction}
+        </div>
       </div>
 
       {/* Table */}
@@ -596,16 +561,22 @@ export default function VendorTable({ vendors }: VendorTableProps) {
       ) : (
         <Card className="overflow-hidden p-0">
           <div className="overflow-x-auto">
-            <Table className="w-full table-fixed">
+            <Table className="w-full">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="w-[30%] min-w-[230px]">Vendor</TableHead>
-                  <TableHead className="w-[100px]">Status</TableHead>
-                  <TableHead className="w-[120px]">Payout</TableHead>
-                  <TableHead className="min-w-[180px]">Contact</TableHead>
-                  <TableHead className="w-[80px]">Users</TableHead>
-                  <TableHead className="w-[95px]">Updated</TableHead>
-                  <TableHead className="w-[140px] pr-4 text-right">Action</TableHead>
+                  <TableHead className="ax-label min-w-[140px]">Vendor</TableHead>
+                  <TableHead className="ax-label w-[50px]">QB ID</TableHead>
+                  <TableHead className="ax-label w-[70px]">Env</TableHead>
+                  <TableHead className="ax-label min-w-[110px]">Company</TableHead>
+                  <TableHead className="ax-label w-[115px]">Status</TableHead>
+                  <TableHead className="ax-label w-[70px]">Terms</TableHead>
+                  <TableHead className="ax-label w-[80px]">Payout</TableHead>
+                  <TableHead className="ax-label w-[50px]">Curr</TableHead>
+                  <TableHead className="ax-label min-w-[120px]">Email</TableHead>
+                  <TableHead className="ax-label w-[100px] hidden xl:table-cell">Phone</TableHead>
+                  <TableHead className="ax-label w-[55px] text-center">Users</TableHead>
+                  <TableHead className="ax-label w-[80px] hidden lg:table-cell">Updated</TableHead>
+                  <TableHead className="ax-label w-[100px] pr-4 text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -632,13 +603,13 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                           router.push(`/axiom/vendors/${vendor.vendor_id}`)
                         }
                       >
-                        <TableCell className="align-top">
-                          <div className="flex items-start gap-3">
+                        <TableCell className="py-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className={`mt-0.5 size-7 shrink-0 rounded-full transition-colors ${
+                              className={`size-6 shrink-0 transition-colors ${
                                 isExpanded
                                   ? 'bg-primary/10 text-primary hover:bg-primary/20'
                                   : 'text-muted-foreground hover:text-foreground'
@@ -661,75 +632,166 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                                 />
                               )}
                             </Button>
-                            <div
-                              className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${vendorAvatarPalette(vendor.vendor_name)}`}
-                              aria-hidden
-                            >
-                              {getInitials(vendor.vendor_name)}
-                            </div>
-                            <div className="min-w-0 space-y-0.5">
-                              <p className="truncate font-semibold text-foreground">
-                                {vendor.vendor_name}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                                <span className="inline-flex items-center gap-1">
-                                  <Hash className="size-3" />
-                                  {vendor.qb_vendor_id ?? 'Not linked'}
-                                </span>
-                                <span className="text-muted-foreground/40">
-                                  •
-                                </span>
-                                <span>
-                                  {formatEnvironmentLabel(vendor.qb_environment)}
-                                </span>
-                              </div>
-                              {vendor.qb_display_name &&
-                                vendor.qb_display_name !== vendor.vendor_name && (
-                                  <p className="truncate text-xs text-muted-foreground/70">
-                                    {vendor.qb_display_name}
-                                  </p>
-                                )}
-                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <p 
+                                  className="truncate font-semibold text-foreground cursor-help max-w-[130px]"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {vendor.vendor_name}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">{vendor.vendor_name}</p>
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
                         </TableCell>
-                        <TableCell className="align-top">
-                          <div className="flex flex-col items-start gap-1.5">
+                        <TableCell 
+                          className="py-2 text-sm tabular-nums text-muted-foreground"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {vendor.qb_vendor_id ?? '—'}
+                        </TableCell>
+                        <TableCell 
+                          className="py-2 text-sm text-muted-foreground"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {formatEnvironmentLabel(vendor.qb_environment)}
+                        </TableCell>
+                        <TableCell className="py-2">
+                          {vendor.qb_company_name || vendor.qb_display_name ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <p 
+                                  className="truncate text-sm text-foreground cursor-help max-w-[110px]"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {vendor.qb_company_name ?? vendor.qb_display_name}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">
+                                  {vendor.qb_company_name ?? vendor.qb_display_name}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/60" onClick={(e) => e.stopPropagation()}>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2">
+                          <div 
+                            className="flex items-center gap-1 whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <StatusBadge status={vendor.status} />
                             <QbStatusChip active={vendor.qb_active} />
                           </div>
                         </TableCell>
-                        <TableCell className="align-top">
-                          <div className="space-y-0.5">
-                            <p
-                              className={`text-sm font-medium ${
-                                vendor.payout_policy
-                                  ? 'text-foreground'
-                                  : 'italic text-muted-foreground'
-                              }`}
-                            >
-                              {humanizePayoutPolicy(vendor.payout_policy)}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {vendor.currency_code ?? 'Currency not available'}
-                            </p>
-                          </div>
+                        <TableCell className="py-2">
+                          {vendor.payment_terms_text ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <p 
+                                  className="truncate text-sm font-medium text-foreground cursor-help max-w-[70px]"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {vendor.payment_terms_text}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">
+                                  {vendor.payment_terms_text}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/60" onClick={(e) => e.stopPropagation()}>—</span>
+                          )}
                         </TableCell>
-                        <TableCell className="align-top">
-                          <ContactCell vendor={vendor} />
+                        <TableCell className="py-2">
+                          {vendor.payout_policy ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <p 
+                                  className="truncate text-sm font-medium text-foreground cursor-help max-w-[80px]"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {humanizePayoutPolicy(vendor.payout_policy)}
+                                </p>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">
+                                  {humanizePayoutPolicy(vendor.payout_policy)}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/60" onClick={(e) => e.stopPropagation()}>—</span>
+                          )}
                         </TableCell>
-                        <TableCell className="align-top">
+                        <TableCell 
+                          className="py-2 text-sm text-muted-foreground"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {vendor.currency_code ?? '—'}
+                        </TableCell>
+                        <TableCell className="py-2">
+                          {vendor.qb_primary_email ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span 
+                                  className="block max-w-[120px] truncate text-sm text-muted-foreground cursor-help"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {vendor.qb_primary_email}
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">{vendor.qb_primary_email}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/60" onClick={(e) => e.stopPropagation()}>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2 hidden xl:table-cell">
+                          {vendor.qb_primary_phone ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span 
+                                  className="block max-w-[100px] truncate text-sm tabular-nums text-muted-foreground cursor-help"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {vendor.qb_primary_phone}
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent onClick={(e) => e.stopPropagation()}>
+                                <p className="max-w-xs break-words">{vendor.qb_primary_phone}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/60" onClick={(e) => e.stopPropagation()}>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2 text-center">
                           <UserCountCell
                             total={vendor.user_count}
                             active={vendor.active_user_count}
                           />
                         </TableCell>
-                        <TableCell className="align-top text-sm text-muted-foreground">
+                        <TableCell 
+                          className="py-2 text-sm tabular-nums text-muted-foreground hidden lg:table-cell"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {formatVendorDate(vendor.updated_at)}
                         </TableCell>
-                        <TableCell className="pr-4 text-right align-top">
+                        <TableCell className="py-2 pr-4 text-right">
                           <Button
                             asChild
                             size="sm"
+                            className="h-7 px-2.5 text-xs"
                             variant={
                               vendor.user_count > 0 ? 'outline' : 'default'
                             }
@@ -738,12 +800,12 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                             <Link href={`/axiom/vendors/${vendor.vendor_id}`}>
                               {vendor.user_count > 0 ? (
                                 <>
-                                  <Users className="mr-1.5 size-3.5" />
+                                  <Users className="mr-1 size-3.5" />
                                   Manage
                                 </>
                               ) : (
                                 <>
-                                  <UserPlus className="mr-1.5 size-3.5" />
+                                  <UserPlus className="mr-1 size-3.5" />
                                   Add User
                                 </>
                               )}
@@ -752,7 +814,7 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                         </TableCell>
                       </TableRow>
                       <tr className="border-b-0" aria-hidden={!isExpanded}>
-                        <td colSpan={7} className="p-0">
+                        <td colSpan={13} className="p-0">
                           <div
                             className="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
                             style={{
@@ -765,19 +827,11 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                                 <div className="space-y-5">
                                   {/* Section header */}
                                   <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3">
-                                      <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                        <ReceiptText className="size-4" />
-                                      </div>
-                                      <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                          {vendor.vendor_name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                          Vendor profile and QuickBooks payment
-                                          terms
-                                        </p>
-                                      </div>
+                                    <div>
+                                      <p className="ax-label">Vendor</p>
+                                      <p className="text-sm font-semibold text-foreground">
+                                        {vendor.vendor_name}
+                                      </p>
                                     </div>
                                     <Button
                                       asChild
@@ -817,9 +871,7 @@ export default function VendorTable({ vendors }: VendorTableProps) {
                                       <div className="space-y-2 lg:col-span-3">
                                         <div className="flex items-center gap-2 px-1">
                                           <ReceiptText className="size-3.5 text-muted-foreground/70" />
-                                          <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                                            Vendor terms
-                                          </p>
+                                          <p className="ax-label">Vendor terms</p>
                                           {(detail?.terms.length ?? 0) > 0 && (
                                             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                                               {detail?.terms.length}

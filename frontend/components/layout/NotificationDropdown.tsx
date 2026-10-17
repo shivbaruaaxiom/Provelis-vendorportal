@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -80,7 +81,7 @@ export function NotificationDropdown({ userRole }: NotificationDropdownProps) {
     if (!url) return;
     setLoading(true);
     try {
-      const res = await fetch(url);
+      const res = await fetch(withBasePath(url));
       if (res.ok) {
         const data = (await res.json()) as { notifications: NotificationItem[] };
         setNotifications((data.notifications ?? []).filter((notification) => !notification.is_read));
@@ -116,7 +117,7 @@ export function NotificationDropdown({ userRole }: NotificationDropdownProps) {
       }
 
       try {
-        const res = await fetch(url, {
+        const res = await fetch(withBasePath(url), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ notification_ids: [notificationId] }),
@@ -152,7 +153,7 @@ export function NotificationDropdown({ userRole }: NotificationDropdownProps) {
 
     setMarkingAllRead(true);
     try {
-      const res = await fetch(url, {
+      const res = await fetch(withBasePath(url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),

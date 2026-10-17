@@ -1,20 +1,8 @@
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Bell,
-  CalendarClock,
-  ChevronRight,
-  CircleAlert,
-  CircleDollarSign,
-  FileText,
-  Hash,
-  Inbox,
-  ReceiptText,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import {
   formatInvoiceAmount,
   formatInvoiceStatusDate,
@@ -28,9 +16,11 @@ import {
   formatTicketStatus,
   formatWorkspaceDateTime,
   loadVendorNotifications,
+  loadVendorOnboarding,
   loadVendorTickets,
   loadVendorWorkers,
 } from '@/lib/vendor-workspace';
+import { GettingStartedChecklist } from '@/components/vendor/getting-started-checklist';
 
 function formatRelativeTime(value: string | null | undefined) {
   if (!value) return null;
@@ -55,119 +45,124 @@ function invoiceStatusTone(status: string) {
   const tone = mapVendorInvoiceStatusTone(status);
   switch (tone) {
     case 'paid':
-      return {
-        pill: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400',
-        dot: 'bg-emerald-500',
-      };
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
     case 'approved':
-      return {
-        pill: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400',
-        dot: 'bg-sky-500',
-      };
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
     case 'needs-action':
-      return {
-        pill: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400',
-        dot: 'bg-red-500',
-      };
+      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
     case 'in-review':
-      return {
-        pill: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400',
-        dot: 'bg-amber-500',
-      };
+      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
     case 'pending':
-      return {
-        pill: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-400',
-        dot: 'bg-violet-500',
-      };
+      return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
     default:
-      return {
-        pill: 'border-border bg-muted text-muted-foreground',
-        dot: 'bg-muted-foreground',
-      };
+      return 'border-border bg-muted text-muted-foreground';
   }
 }
 
 function ticketStatusTone(status: string) {
   const upper = status.toUpperCase();
   if (upper.includes('VENDOR')) {
-    return {
-      pill: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400',
-      dot: 'bg-amber-500',
-    };
+    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
   }
   if (upper.includes('AXIOM')) {
-    return {
-      pill: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400',
-      dot: 'bg-sky-500',
-    };
+    return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
   }
   if (upper === 'NEW' || upper === 'OPEN') {
-    return {
-      pill: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-400',
-      dot: 'bg-violet-500',
-    };
+    return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
   }
-  return {
-    pill: 'border-border bg-muted text-muted-foreground',
-    dot: 'bg-muted-foreground',
-  };
+  return 'border-border bg-muted text-muted-foreground';
 }
 
-function StatTile({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  accent,
-  href,
-}: {
+type StatTone = 'default' | 'amber' | 'emerald' | 'rose';
+
+const STAT_VALUE_TONE: Record<StatTone, string> = {
+  default: 'text-foreground',
+  amber: 'text-amber-600 dark:text-amber-400',
+  emerald: 'text-emerald-600 dark:text-emerald-400',
+  rose: 'text-rose-600 dark:text-rose-400',
+};
+
+interface StatItem {
   label: string;
   value: string;
   hint?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  accent?: string;
+  tone?: StatTone;
   href?: string;
-}) {
-  const content = (
-    <Card
-      className={`group relative overflow-hidden p-4 transition-all ${href ? 'cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md' : ''}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
-            {label}
-          </p>
-          <p className="mt-1 truncate text-2xl font-semibold tabular-nums text-foreground">
-            {value}
-          </p>
-          {hint && (
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">
-              {hint}
-            </p>
-          )}
-        </div>
-        <div
-          className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${accent ?? 'bg-primary/10 text-primary'}`}
-        >
-          <Icon className="size-5" />
-        </div>
-      </div>
-      {href && (
-        <ChevronRight
-          className="absolute bottom-3 right-3 size-3.5 text-muted-foreground/40 transition-all group-hover:translate-x-0.5 group-hover:text-foreground"
-          aria-hidden
-        />
-      )}
-    </Card>
+}
+
+/** One-line KPI readout: label + value sit inline at body-text size, cells
+ *  separated by hairlines. Numbers never get a panel of their own. */
+function StatStrip({ items }: { items: StatItem[] }) {
+  return (
+    <div className="flex flex-wrap items-stretch border border-border bg-card">
+      {items.map((item) => {
+        const cellClass = cn(
+          'flex items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0',
+          item.href && 'transition-colors hover:bg-muted/40',
+        );
+        const content = (
+          <>
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {item.label}
+            </span>
+            <span
+              className={cn(
+                'text-sm font-bold tabular-nums',
+                STAT_VALUE_TONE[item.tone ?? 'default'],
+              )}
+            >
+              {item.value}
+            </span>
+            {item.hint ? (
+              <span className="hidden text-[11px] text-muted-foreground lg:inline">
+                {item.hint}
+              </span>
+            ) : null}
+          </>
+        );
+        return item.href ? (
+          <Link key={item.label} href={item.href} className={cellClass}>
+            {content}
+          </Link>
+        ) : (
+          <div key={item.label} className={cellClass}>
+            {content}
+          </div>
+        );
+      })}
+    </div>
   );
-  if (href) {
-    return (
-      <Link href={href} className="block h-full">
-        {content}
-      </Link>
-    );
-  }
-  return content;
+}
+
+/** Slim one-line panel header — no icon tiles, no description stacks. */
+function PanelHeader({
+  title,
+  meta,
+  href,
+  action,
+}: {
+  title: string;
+  meta?: string;
+  href?: string;
+  action?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-3 py-2">
+      <div className="flex items-baseline gap-2">
+        <p className="ax-label text-foreground">{title}</p>
+        {meta ? <span className="text-[11px] text-muted-foreground">{meta}</span> : null}
+      </div>
+      {href && action ? (
+        <Link
+          href={href}
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+        >
+          {action}
+          <ArrowRight className="size-3" />
+        </Link>
+      ) : null}
+    </div>
+  );
 }
 
 export default async function VendorDashboardPage() {
@@ -176,14 +171,18 @@ export default async function VendorDashboardPage() {
     { workers, error: workersError },
     { tickets, error: ticketsError },
     { notifications, error: notificationsError },
+    { onboarding },
   ] = await Promise.all([
     loadVendorInvoiceStatuses(),
     loadVendorWorkers(),
     loadVendorTickets(),
     loadVendorNotifications(),
+    loadVendorOnboarding(),
   ]);
 
-  const latestInvoices = invoices.slice(0, 3);
+  const showOnboarding = !onboarding.dismissed && !onboarding.all_complete;
+
+  const latestInvoices = invoices.slice(0, 6);
   const draftInvoices = invoices.filter((invoice) => invoice.status === 'DRAFT');
   const openTickets = tickets.filter(
     (ticket) => !['RESOLVED', 'CLOSED'].includes(ticket.status),
@@ -209,328 +208,211 @@ export default async function VendorDashboardPage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <section className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
-            Vendor Dashboard
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold text-foreground">
-            Vendor billing and support overview
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Create invoices, track submitted billing, and stay on top of support
-            activity without leaving the portal.
-          </p>
-        </div>
+    <div className="space-y-3">
+      {/* KPI strip + quick actions on one line */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StatStrip
+          items={[
+            {
+              label: 'Candidates',
+              value: String(workers.length),
+              href: '/vendor/workers',
+            },
+            {
+              label: 'Drafts',
+              value: String(draftInvoices.length),
+              tone: draftInvoices.length > 0 ? 'amber' : 'default',
+              href: '/vendor/invoice-status',
+            },
+            {
+              label: 'Pending payment',
+              value: formatMoney(awaitingPaymentAmount),
+              hint: `${pendingPaymentInvoices.length} invoice${pendingPaymentInvoices.length === 1 ? '' : 's'}`,
+              tone: 'emerald',
+              href: '/vendor/invoice-status',
+            },
+            {
+              label: 'Tickets open',
+              value: String(openTickets.length),
+              hint:
+                waitingOnYou > 0
+                  ? `${waitingOnYou} waiting on you`
+                  : openTickets.length === 0
+                    ? 'all clear'
+                    : 'waiting on Axiom',
+              tone: waitingOnYou > 0 ? 'rose' : 'default',
+              href: '/vendor/tickets',
+            },
+          ]}
+        />
         <div className="flex flex-wrap gap-2">
-          <Button asChild>
+          <Button asChild size="sm">
             <Link href="/vendor/create-invoice">Create Invoice</Link>
           </Button>
-          <Button variant="outline" asChild>
-            <Link href="/vendor/invoice-status">Review invoice status</Link>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/vendor/invoice-status">Invoice status</Link>
           </Button>
         </div>
-      </section>
+      </div>
 
-      {/* Stats */}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          label="Candidates"
-          value={String(workers.length)}
-          hint="View candidate directory"
-          icon={Users}
-          accent="bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400"
-          href="/vendor/workers"
-        />
-        <StatTile
-          label="Draft invoices"
-          value={String(draftInvoices.length)}
-          hint={
-            draftInvoices.length > 0
-              ? 'Submit pending drafts'
-              : 'No drafts in progress'
-          }
-          icon={Wallet}
-          accent="bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
-          href="/vendor/invoice-status"
-        />
-        <StatTile
-          label="Approved · pending payment"
-          value={formatMoney(awaitingPaymentAmount)}
-          hint={`Across ${pendingPaymentInvoices.length} invoice${pendingPaymentInvoices.length === 1 ? '' : 's'}`}
-          icon={CircleDollarSign}
-          accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-          href="/vendor/invoice-status"
-        />
-        <StatTile
-          label="Tickets open"
-          value={String(openTickets.length)}
-          hint={
-            waitingOnYou > 0
-              ? `${waitingOnYou} waiting on you`
-              : openTickets.length === 0
-                ? 'All clear'
-                : 'All waiting on Axiom'
-          }
-          icon={CircleAlert}
-          accent={
-            waitingOnYou > 0
-              ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400'
-              : 'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400'
-          }
-          href="/vendor/tickets"
-        />
-      </section>
+      {/* Getting started checklist */}
+      {showOnboarding ? (
+        <section>
+          <GettingStartedChecklist onboarding={onboarding} />
+        </section>
+      ) : null}
 
       {/* Main two-column section */}
-      <section className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        {/* Invoice timeline */}
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <ReceiptText className="size-4" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  Invoice timeline
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Latest invoice movement across submission, validation, and
-                  payment
-                </p>
-              </div>
-            </div>
-            <Button variant="ghost" size="sm" asChild className="gap-1.5">
-              <Link href="/vendor/invoice-status">
-                View all
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
-          </div>
-
-          <div className="space-y-2 p-4">
-            {invoiceError && (
-              <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-                {invoiceError}
-              </div>
-            )}
-            {!invoiceError && latestInvoices.length === 0 && (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/60 bg-muted/10 py-10 text-center">
-                <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-muted">
-                  <ReceiptText className="size-5 text-muted-foreground/60" />
-                </div>
-                <p className="text-sm font-medium text-foreground">
-                  No invoices yet
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Submitted invoices will appear here.
-                </p>
-              </div>
-            )}
-            {!invoiceError &&
-              latestInvoices.map((invoice) => {
-                const tone = invoiceStatusTone(invoice.status);
-                const relative = formatRelativeTime(invoice.submitted_at);
-                return (
-                  <Link
-                    key={invoice.invoice_id}
-                    href={`/vendor/invoice-status/${encodeURIComponent(invoice.invoice_id)}`}
-                    className="group block"
-                  >
-                    <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-3.5 transition-all hover:border-primary/30 hover:shadow-sm">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary/70">
-                        <FileText className="size-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {invoice.vendor_invoice_number}
-                          </p>
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${tone.pill}`}
+      <section className="grid items-start gap-3 xl:grid-cols-[1.4fr_1fr]">
+        {/* Left Column: Recent invoices & Latest notifications */}
+        <div className="space-y-3">
+          {/* Recent invoices — dense table, not card-per-invoice */}
+          <Card className="overflow-hidden p-0">
+            <PanelHeader
+              title="Recent invoices"
+              href="/vendor/invoice-status"
+              action="View all"
+            />
+            {invoiceError ? (
+              <p className="px-3 py-3 text-sm text-destructive">{invoiceError}</p>
+            ) : latestInvoices.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">No invoices yet.</span> Submitted
+                invoices will appear here.
+              </p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-left">
+                    <th className="ax-label px-3 py-2">Invoice</th>
+                    <th className="ax-label px-3 py-2">Status</th>
+                    <th className="ax-label px-3 py-2">Period</th>
+                    <th className="ax-label px-3 py-2 text-right">Amount</th>
+                    <th className="ax-label px-3 py-2 text-right">Submitted</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {latestInvoices.map((invoice) => {
+                    const relative = formatRelativeTime(invoice.submitted_at);
+                    return (
+                      <tr key={invoice.invoice_id} className="transition-colors hover:bg-muted/40">
+                        <td className="px-3 py-2">
+                          <Link
+                            href={`/vendor/invoice-status/${encodeURIComponent(invoice.invoice_id)}`}
+                            className="font-mono font-medium text-primary hover:underline"
+                            title={invoice.note ?? undefined}
                           >
-                            <span
-                              className={`inline-block size-1.5 rounded-full ${tone.dot}`}
-                            />
+                            {invoice.vendor_invoice_number}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          <span
+                            className={`inline-flex items-center border px-2 py-0.5 text-[10px] font-medium ${invoiceStatusTone(invoice.status)}`}
+                          >
                             {formatVendorInvoiceStatus(invoice.status)}
                           </span>
-                        </div>
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <CalendarClock className="size-3" />
-                          {invoice.period_label ?? 'No period'}
-                        </p>
-                        {invoice.note && (
-                          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground/80">
-                            {invoice.note}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-0.5">
-                        <p className="text-sm font-semibold tabular-nums text-foreground">
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                          {invoice.period_label ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
                           {formatInvoiceAmount(invoice.amount)}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {relative ?? formatInvoiceStatusDate(invoice.submitted_at)}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-          </div>
-        </Card>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Open tickets */}
-          <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Inbox className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Open tickets
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {openTickets.length === 0
-                      ? 'Nothing pending'
-                      : `${openTickets.length} active`}
-                  </p>
-                </div>
-              </div>
-              <Button variant="ghost" size="sm" asChild className="gap-1.5 text-xs">
-                <Link href="/vendor/tickets">
-                  All
-                  <ArrowRight className="size-3" />
-                </Link>
-              </Button>
-            </div>
-            <div className="max-h-[28rem] space-y-2 overflow-y-auto p-3">
-              {ticketsError && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                  {ticketsError}
-                </div>
-              )}
-              {!ticketsError && openTickets.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-8 text-center">
-                  <div className="mb-2 flex size-8 items-center justify-center rounded-full bg-muted">
-                    <Inbox className="size-4 text-muted-foreground/60" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    No open support items.
-                  </p>
-                </div>
-              )}
-              {openTickets.map((ticket) => {
-                const tone = ticketStatusTone(ticket.status);
-                const relative = formatRelativeTime(ticket.updated_at);
-                return (
-                  <Link
-                    key={ticket.ticket_id}
-                    href={`/vendor/tickets/${encodeURIComponent(ticket.ticket_id)}`}
-                    className="group block"
-                  >
-                    <div className="rounded-xl border border-border/60 bg-card p-3 transition-all hover:border-primary/30 hover:shadow-sm">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="line-clamp-2 text-[13px] font-semibold text-foreground">
-                          {ticket.subject}
-                        </p>
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${tone.pill}`}
+                        </td>
+                        <td
+                          className="whitespace-nowrap px-3 py-2 text-right text-xs text-muted-foreground"
+                          title={formatInvoiceStatusDate(invoice.submitted_at)}
                         >
-                          <span
-                            className={`inline-block size-1 rounded-full ${tone.dot}`}
-                          />
-                          {formatTicketStatus(ticket.status)}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1 font-mono">
-                          <Hash className="size-2.5" />
-                          {ticket.ticket_number}
-                        </span>
-                        <span className="text-muted-foreground/40">·</span>
-                        <span>{formatTicketCategory(ticket.category)}</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-muted-foreground/70">
-                        {relative
-                          ? `Updated ${relative}`
-                          : `Updated ${formatWorkspaceDateTime(ticket.updated_at)}`}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                          {relative ?? formatInvoiceStatusDate(invoice.submitted_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </Card>
 
           {/* Latest notifications */}
           <Card className="overflow-hidden p-0">
-            <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Bell className="size-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Latest notifications
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Recent events worth checking
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="p-4">
-              {notificationsError && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                  {notificationsError}
-                </div>
-              )}
-              {!notificationsError && notifications.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-6 text-center">
-                  <div className="mb-2 flex size-8 items-center justify-center rounded-full bg-muted">
-                    <Bell className="size-4 text-muted-foreground/60" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    No notifications yet.
-                  </p>
-                </div>
-              )}
-              {notifications.length > 0 && (
-                <ol className="relative space-y-4 border-l border-border/50 pl-4">
-                  {notifications.slice(0, 3).map((notification) => {
-                    const relative = formatRelativeTime(notification.created_at);
-                    return (
-                      <li
-                        key={notification.notification_id}
-                        className="relative"
-                      >
-                        <span
-                          className="absolute -left-[1.30rem] top-1.5 size-2 rounded-full bg-primary ring-4 ring-background"
-                          aria-hidden
-                        />
-                        <p className="text-[13px] font-semibold text-foreground">
+            <PanelHeader title="Latest notifications" href="/vendor/notifications" action="All" />
+            {notificationsError ? (
+              <p className="px-3 py-3 text-sm text-destructive">{notificationsError}</p>
+            ) : notifications.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">No notifications yet.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {notifications.slice(0, 4).map((notification) => {
+                  const relative = formatRelativeTime(notification.created_at);
+                  return (
+                    <li key={notification.notification_id} className="px-3 py-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="truncate text-[13px] font-medium text-foreground">
                           {notification.title}
                         </p>
-                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                          {notification.detail}
-                        </p>
-                        <p className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground/60">
-                          {relative ??
-                            formatWorkspaceDateTime(notification.created_at)}
-                        </p>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          {relative ?? formatWorkspaceDateTime(notification.created_at)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                        {notification.detail}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-3">
+          {/* Open tickets — compact divided rows, not card-per-ticket */}
+          <Card className="overflow-hidden p-0">
+            <PanelHeader
+              title="Open tickets"
+              meta={openTickets.length === 0 ? undefined : `${openTickets.length} active`}
+              href="/vendor/tickets"
+              action="All"
+            />
+            {ticketsError ? (
+              <p className="px-3 py-3 text-sm text-destructive">{ticketsError}</p>
+            ) : openTickets.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">No open support items.</p>
+            ) : (
+              <div className="max-h-[24rem] overflow-y-auto">
+                <ul className="divide-y divide-border">
+                  {openTickets.map((ticket) => {
+                    const relative = formatRelativeTime(ticket.updated_at);
+                    return (
+                      <li key={ticket.ticket_id}>
+                        <Link
+                          href={`/vendor/tickets/${encodeURIComponent(ticket.ticket_id)}`}
+                          className="block px-3 py-2 transition-colors hover:bg-muted/40"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[13px] font-medium text-foreground">
+                              {ticket.subject}
+                            </span>
+                            <span
+                              className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 text-[10px] font-medium ${ticketStatusTone(ticket.status)}`}
+                            >
+                              {formatTicketStatus(ticket.status)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            <span className="font-mono">{ticket.ticket_number}</span>
+                            {' · '}
+                            {formatTicketCategory(ticket.category)}
+                            {' · '}
+                            {relative ?? formatWorkspaceDateTime(ticket.updated_at)}
+                          </p>
+                        </Link>
                       </li>
                     );
                   })}
-                </ol>
-              )}
-            </div>
+                </ul>
+              </div>
+            )}
           </Card>
 
           {workersError && (

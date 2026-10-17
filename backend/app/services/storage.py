@@ -53,6 +53,13 @@ class AzureBlobStorageService:
             and self._settings.azure_storage_container_compliance_documents.strip() != ""
         )
 
+    @property
+    def has_sourcing_resume_storage(self) -> bool:
+        return (
+            self._settings.azure_storage_connection_string.strip() != ""
+            and self._settings.azure_storage_container_sourcing_resumes.strip() != ""
+        )
+
     def upload_ticket_attachment(
         self,
         *,
@@ -150,6 +157,44 @@ class AzureBlobStorageService:
             storage_path=blob_path,
             content_type=content_type or "application/octet-stream",
         )
+
+    def upload_vendor_submission_resume(
+        self,
+        *,
+        submission_id: UUID,
+        file_name: str,
+        content_type: str,
+        file_data: bytes,
+    ) -> StoredFile:
+        if not self.has_sourcing_resume_storage:
+            raise StorageServiceError(
+                "Vendor submission resumes require Azure Blob Storage configuration."
+            )
+
+        container_name = self._settings.azure_storage_container_sourcing_resumes
+        self._ensure_container(container_name)
+        safe_name = PurePosixPath(file_name).name.replace(" ", "_")
+        blob_path = f"submissions/{submission_id}/{uuid4()}-{safe_name}"
+        self._upload_blob(
+            container_name=container_name,
+            blob_path=blob_path,
+            content_type=content_type,
+            file_data=file_data,
+        )
+        return self._build_stored_file(
+            bucket_name=container_name,
+            storage_path=blob_path,
+            content_type=content_type or "application/octet-stream",
+        )
+
+    def _ensure_container(self, container_name: str) -> None:
+        """Create the container if it does not exist (idempotent, best-effort)."""
+        try:
+            self._get_blob_service_client().create_container(container_name)
+        except AzureError:
+            # Already exists (ResourceExistsError) or insufficient perms — the
+            # subsequent upload will surface any real problem.
+            pass
 
     def download_attachment(
         self,

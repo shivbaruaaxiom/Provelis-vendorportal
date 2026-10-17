@@ -1,24 +1,8 @@
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Briefcase,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  Hash,
-  Layers,
-  Paperclip,
-  Receipt,
-  TicketCheck,
-  User,
-  Users,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { cn } from '@/lib/utils';
 import { fetchBackendFromServer } from '@/lib/server-backend';
 import {
   redirectIfUnauthorizedResponse,
@@ -84,6 +68,12 @@ interface AxiomInvoiceDetailPageProps {
   params: Promise<{ invoiceId: string }>;
 }
 
+function toNumber(value: string | number | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  const n = typeof value === 'string' ? Number(value) : value;
+  return Number.isNaN(n) ? 0 : n;
+}
+
 function formatAmount(value: string | number | null | undefined) {
   if (value === null || value === undefined) return 'N/A';
   const numeric = typeof value === 'string' ? Number(value) : value;
@@ -128,34 +118,21 @@ function mapStatusTone(status: string) {
   }
 }
 
-function getInitials(name: string | null) {
-  if (!name) return '?';
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
-function vendorPalette(name: string | null) {
-  const palettes = [
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-  ];
-  const key = name ?? 'unknown';
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+/** Square status chip — sharp edges, tone-driven. */
+function statusChipTone(tone: string) {
+  switch (tone) {
+    case 'paid':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
+    case 'approved':
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400';
+    case 'needs-action':
+      return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
+    case 'pending':
+      return 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
+    case 'in-review':
+    default:
+      return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
   }
-  return palettes[hash % palettes.length];
 }
 
 function parsePoLineReference(value: string | null) {
@@ -167,28 +144,6 @@ function parsePoLineReference(value: string | null) {
     poId: poId || objectAndLine,
     lineId: lineId || null,
   };
-}
-
-function PoLineChip({ value }: { value: string | null }) {
-  const ref = parsePoLineReference(value);
-  if (!ref) {
-    return (
-      <span className="text-xs italic text-muted-foreground/70">Not matched</span>
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground">
-        <Briefcase className="size-3 text-muted-foreground/70" />
-        PO {ref.poId}
-      </span>
-      {ref.lineId && (
-        <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground">
-          Line {ref.lineId}
-        </span>
-      )}
-    </div>
-  );
 }
 
 async function loadInvoiceAttachments(
@@ -278,22 +233,20 @@ export default async function AxiomInvoiceDetailPage({
   const backHref = isReviewableInvoice
     ? '/axiom/invoice-review'
     : '/axiom/invoice-history';
-  const backLabel = isReviewableInvoice
-    ? 'Invoice review'
-    : 'Invoice history';
+  const backLabel = isReviewableInvoice ? 'Invoice review' : 'Invoice history';
 
   if (!invoice) {
     return (
-      <div className="space-y-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
+      <div className="space-y-3">
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
           <Link href="/axiom/invoice-review">
             <ArrowLeft className="size-3.5" />
             Invoice review
           </Link>
         </Button>
-        <Card className="border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+        <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {error || 'Invoice detail is not available.'}
-        </Card>
+        </p>
       </div>
     );
   }
@@ -302,504 +255,342 @@ export default async function AxiomInvoiceDetailPage({
     (line) => !['MATCHED', 'EXCEPTION_APPROVED'].includes(line.match_status),
   );
   const hasUnresolvedExceptions = unresolvedLines.length > 0;
+  const lineTotal = invoice.lines.reduce(
+    (sum, line) => sum + toNumber(line.line_amount),
+    0,
+  );
+
+  const kpis: { label: string; value: string; tone?: string; mono?: boolean }[] = [
+    { label: 'Total billed', value: formatAmount(invoice.amount), mono: true },
+    {
+      label: 'Hours',
+      value:
+        invoice.total_hours !== null && invoice.total_hours !== undefined
+          ? String(invoice.total_hours)
+          : '—',
+      mono: true,
+    },
+    { label: 'Lines', value: String(invoice.line_count), mono: true },
+    {
+      label: 'Exceptions',
+      value: String(invoice.exception_count),
+      mono: true,
+      tone:
+        invoice.exception_count > 0
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-emerald-600 dark:text-emerald-400',
+    },
+    { label: 'Weeks', value: invoice.week_range ?? '—' },
+    { label: 'Workers', value: invoice.worker_names ?? '—' },
+  ];
+
+  const details: { label: string; value: string; mono?: boolean }[] = [
+    { label: 'Invoice #', value: invoice.vendor_invoice_number, mono: true },
+    { label: 'Period', value: invoice.period_label ?? '—' },
+    { label: 'Vendor', value: invoice.vendor_name ?? 'N/A' },
+    { label: 'Submitted', value: formatDate(invoice.submitted_at ?? invoice.invoice_date), mono: true },
+    { label: 'Validated', value: formatDate(invoice.validated_at), mono: true },
+    { label: 'Approved', value: formatDate(invoice.approved_at), mono: true },
+    { label: 'QuickBooks bill', value: invoice.qb_bill_id ?? 'Pending', mono: true },
+  ];
+  if (invoice.linked_ticket_number) {
+    details.push({ label: 'Linked ticket', value: invoice.linked_ticket_number, mono: true });
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Sticky action bar */}
-      <div className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button asChild variant="ghost" size="sm" className="gap-1.5">
-              <Link href={backHref}>
-                <ArrowLeft className="size-3.5" />
-                {backLabel}
-              </Link>
-            </Button>
-            <div className="hidden h-5 w-px bg-border sm:block" />
-            <div className="hidden min-w-0 items-center gap-2 sm:flex">
-              <Receipt className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate text-sm font-semibold text-foreground">
-                {invoice.vendor_invoice_number}
-              </span>
-              <StatusBadge
-                status={mapStatusTone(invoice.status)}
-                label={formatVendorInvoiceStatus(invoice.status)}
-                size="sm"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70">
-                Total
-              </p>
-              <p className="text-base font-semibold leading-tight text-foreground">
-                {formatAmount(invoice.amount)}
-              </p>
-            </div>
-            {invoice.qb_bill_id ? (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-              >
-                <Link href={`/axiom/bills/${encodeURIComponent(invoice.qb_bill_id)}`}>
-                  <ExternalLink className="size-3.5" />
-                  QB bill
-                </Link>
-              </Button>
-            ) : null}
-            {invoice.linked_ticket_id ? (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-              >
-                <Link
-                  href={`/axiom/tickets/${encodeURIComponent(invoice.linked_ticket_id)}`}
-                >
-                  <TicketCheck className="size-3.5" />
-                  {invoice.linked_ticket_number ?? 'Linked ticket'}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
+    <div className="space-y-3 -mt-4 md:-mt-6">
+      {/* Single slim header row — ← back | vendor | status + exceptions | review actions */}
+      <div className="sticky top-0 z-20 -mx-4 pb-2 pt-5 md:pt-8 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button asChild variant="ghost" size="sm" className="-ml-2 gap-1.5">
+            <Link href={backHref}>
+              <ArrowLeft className="size-3.5" />
+              {backLabel}
+            </Link>
+          </Button>
+          <div className="hidden h-5 w-px bg-border sm:block" />
+          <span className="truncate font-semibold text-foreground" title={invoice.vendor_name ?? undefined}>
+            {invoice.vendor_name ?? 'Unknown vendor'}
+          </span>
+          <span className="hidden shrink-0 font-mono text-xs text-muted-foreground sm:inline">
+            {invoice.vendor_invoice_number}
+          </span>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center border px-2 py-0.5 text-[10px] font-medium',
+              statusChipTone(mapStatusTone(invoice.status)),
+            )}
+          >
+            {formatVendorInvoiceStatus(invoice.status)}
+          </span>
+          {invoice.exception_count > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
+              <AlertTriangle className="size-3" />
+              {invoice.exception_count} exception{invoice.exception_count !== 1 ? 's' : ''}
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <CheckCircle2 className="size-3" />
+              No exceptions
+            </span>
+          )}
         </div>
+        {isReviewableInvoice && (
+          <AxiomInvoiceReviewActions
+            compact
+            invoiceId={invoice.invoice_id}
+            invoiceStatus={invoice.status}
+            hasUnresolvedExceptions={hasUnresolvedExceptions}
+            linkedTicketId={invoice.linked_ticket_id}
+            qbBillId={invoice.qb_bill_id}
+          />
+        )}
       </div>
 
-      {/* Hero card */}
-      <Card className="overflow-hidden p-0">
-        <div className="border-b border-border/60 bg-gradient-to-br from-muted/40 to-transparent p-6">
-          <div className="flex flex-wrap items-start gap-4">
-            <div
-              className={`flex size-14 shrink-0 items-center justify-center rounded-2xl text-base font-semibold ${vendorPalette(invoice.vendor_name)}`}
-              aria-hidden
+      {/* KPI strip — numbers never get their own panel */}
+      <div className="flex flex-wrap items-stretch border border-border bg-card">
+        {kpis.map((kpi) => (
+          <div
+            key={kpi.label}
+            className="flex min-w-0 items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0"
+          >
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {kpi.label}
+            </span>
+            <span
+              className={cn(
+                'truncate text-sm font-bold',
+                kpi.mono && 'font-mono tabular-nums',
+                kpi.tone ?? 'text-foreground',
+              )}
+              title={kpi.value}
             >
-              {getInitials(invoice.vendor_name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                Invoice
-              </p>
-              <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">
-                {invoice.vendor_invoice_number}
-              </h1>
-              <p className="mt-1 text-sm font-medium text-muted-foreground">
-                {invoice.vendor_name ?? 'Unknown vendor'}
-                {invoice.period_label && ` · ${invoice.period_label}`}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <StatusBadge
-                  status={mapStatusTone(invoice.status)}
-                  label={formatVendorInvoiceStatus(invoice.status)}
-                  size="sm"
-                />
-                {invoice.exception_count > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400">
-                    <AlertTriangle className="size-3" />
-                    {invoice.exception_count} exception
-                    {invoice.exception_count !== 1 ? 's' : ''}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">
-                    <CheckCircle2 className="size-3" />
-                    No exceptions
-                  </span>
-                )}
-                {invoice.qb_bill_id && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    <Building2 className="size-3" />
-                    QB bill {invoice.qb_bill_id}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col items-start gap-0.5 sm:w-auto sm:items-end">
-              <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                Total
-              </p>
-              <p className="text-3xl font-semibold text-foreground">
-                {formatAmount(invoice.amount)}
-              </p>
-              {invoice.total_hours !== null &&
-                invoice.total_hours !== undefined && (
-                  <p className="text-[11px] text-muted-foreground">
-                    {invoice.total_hours} hours billed
-                  </p>
-                )}
-            </div>
+              {kpi.value}
+            </span>
           </div>
+        ))}
+      </div>
+
+      {/* Review note — one-line square banner */}
+      {invoice.note && (
+        <div className="flex items-start gap-2 border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-900/50 dark:bg-amber-950/20">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-amber-900 dark:text-amber-300">
+            <span className="font-medium">Review note.</span>{' '}
+            <span className="text-amber-800/80 dark:text-amber-300/80">{invoice.note}</span>
+          </p>
         </div>
+      )}
 
-        {/* Summary grid */}
-        <dl className="grid grid-cols-2 gap-px bg-border/40 sm:grid-cols-3 lg:grid-cols-5">
-          <SummaryItem
-            icon={<Layers className="size-3" />}
-            label="Lines"
-            value={`${invoice.line_count} line${invoice.line_count !== 1 ? 's' : ''}`}
-          />
-          <SummaryItem
-            icon={<Clock className="size-3" />}
-            label="Total hours"
-            value={
-              invoice.total_hours !== null && invoice.total_hours !== undefined
-                ? `${invoice.total_hours} hrs`
-                : 'N/A'
-            }
-          />
-          <SummaryItem
-            icon={<CalendarDays className="size-3" />}
-            label="Week range"
-            value={invoice.week_range ?? 'N/A'}
-          />
-          <SummaryItem
-            icon={<Paperclip className="size-3" />}
-            label="Attachments"
-            value={`${invoice.file_count} file${invoice.file_count !== 1 ? 's' : ''}`}
-          />
-          <SummaryItem
-            icon={<Users className="size-3" />}
-            label="Workers"
-            value={invoice.worker_names ?? 'N/A'}
-            valueClassName="truncate"
-          />
-        </dl>
-
-        {invoice.note && (
-          <div className="flex items-start gap-3 border-t border-border/40 bg-amber-50/60 p-4 dark:bg-amber-950/20">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div>
-              <p className="text-sm font-medium text-foreground">Review note</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {invoice.note}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {attachments.length > 0 && (
-          <div className="border-t border-border/40 p-5">
-            <p className="mb-3 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-              <Paperclip className="size-3" />
-              Attachments ({attachments.length})
-            </p>
-            <InvoiceAttachmentList
-              invoiceId={invoiceId}
-              files={attachments}
-              basePath="/api/axiom/vendor-invoices"
-            />
-          </div>
-        )}
-      </Card>
-
-      {/* Two column body */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Main column */}
-        <div className="space-y-6 lg:col-span-2">
-          {isReviewableInvoice && (
-            <Card className="overflow-hidden p-0">
-              <div className="border-b border-border/60 bg-primary/5 px-5 py-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-primary">
-                  Next step
-                </p>
-                <h2 className="mt-0.5 text-base font-semibold text-foreground">
-                  Manual review actions
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Validate the invoice, approve any exception lines, then approve
-                  the invoice or raise a vendor ticket.
-                </p>
-              </div>
-              <div className="p-5">
-                <AxiomInvoiceReviewActions
-                  invoiceId={invoice.invoice_id}
-                  invoiceStatus={invoice.status}
-                  hasUnresolvedExceptions={hasUnresolvedExceptions}
-                  linkedTicketId={invoice.linked_ticket_id}
-                  qbBillId={invoice.qb_bill_id}
-                />
-              </div>
-            </Card>
-          )}
-
-          {/* Lines */}
+      {/* Two-column body */}
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        {/* Line items — dense table */}
+        <div className="lg:col-span-2">
           <Card className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/30 px-5 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Layers className="size-4" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                    Line breakdown
-                  </p>
-                  <h2 className="text-base font-semibold text-foreground">
-                    {invoice.lines.length} line item
-                    {invoice.lines.length !== 1 ? 's' : ''}
-                  </h2>
-                </div>
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+              <div className="flex items-baseline gap-2">
+                <p className="ax-label text-foreground">Line items</p>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {invoice.lines.length}
+                </span>
               </div>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                  invoice.exception_count > 0
-                    ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
-                }`}
-              >
-                {invoice.exception_count > 0 ? (
-                  <AlertTriangle className="size-3" />
-                ) : (
-                  <CheckCircle2 className="size-3" />
-                )}
-                {invoice.exception_count} exception
-                {invoice.exception_count !== 1 ? 's' : ''}
+              <span className="text-[11px] text-muted-foreground">
+                Line total{' '}
+                <span className="font-mono font-semibold tabular-nums text-foreground">
+                  {formatAmount(lineTotal)}
+                </span>
               </span>
             </div>
 
             {invoice.lines.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                <Layers className="mb-3 size-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">
-                  No line items on this invoice.
-                </p>
-              </div>
+              <p className="px-3 py-3 text-sm text-muted-foreground">
+                No line items on this invoice.
+              </p>
             ) : (
-              <div className="divide-y divide-border/40">
-                {invoice.lines.map((line, index) => {
-                  const needsAction = !['MATCHED', 'EXCEPTION_APPROVED'].includes(
-                    line.match_status,
-                  );
-                  return (
-                    <div
-                      key={line.invoice_line_id}
-                      className={`px-5 py-4 transition-colors ${
-                        needsAction
-                          ? 'bg-amber-50/30 hover:bg-amber-50/50 dark:bg-amber-950/10'
-                          : 'hover:bg-muted/20'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start gap-3">
-                        <div
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40">
+                    <tr className="text-left">
+                      <th className="ax-label px-3 py-2 w-8 text-right">#</th>
+                      <th className="ax-label px-3 py-2">Worker</th>
+                      <th className="ax-label px-3 py-2">Week</th>
+                      <th className="ax-label px-3 py-2">Match</th>
+                      <th className="ax-label px-3 py-2 text-right">Hours</th>
+                      <th className="ax-label px-3 py-2 text-right">Rate</th>
+                      <th className="ax-label px-3 py-2 text-right">Amount</th>
+                      <th className="ax-label px-3 py-2">PO line</th>
+                      {isReviewableInvoice && (
+                        <th className="ax-label px-3 py-2 text-right" aria-label="Action" />
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {invoice.lines.map((line, index) => {
+                      const needsAction = !['MATCHED', 'EXCEPTION_APPROVED'].includes(
+                        line.match_status,
+                      );
+                      const ref = parsePoLineReference(line.qb_po_line_id);
+                      return (
+                        <tr
+                          key={line.invoice_line_id}
+                          className={cn(
+                            'transition-colors',
                             needsAction
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
+                              ? 'bg-amber-50/40 hover:bg-amber-50/60 dark:bg-amber-950/10'
+                              : 'hover:bg-muted/40',
+                          )}
                         >
-                          {index + 1}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                              <User className="size-3.5 text-muted-foreground/70" />
+                          <td className="px-3 py-2 text-right tabular-nums text-muted-foreground/70">
+                            {index + 1}
+                          </td>
+                          <td className="max-w-[12rem] px-3 py-2">
+                            <p className="truncate font-medium text-foreground">
                               {line.candidate_name ?? 'Unknown worker'}
                             </p>
-                            <StatusBadge
-                              status={needsAction ? 'needs-action' : 'approved'}
-                              label={formatStatus(line.match_status)}
-                              size="sm"
-                            />
-                          </div>
-                          {(line.week_start || line.week_end) && (
-                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <CalendarDays className="size-3" />
-                              {formatDate(line.week_start)} –{' '}
-                              {formatDate(line.week_end)}
-                            </p>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-                            Amount
-                          </p>
-                          <p className="text-base font-semibold text-foreground">
+                            {line.match_reason_code && (
+                              <p className="truncate text-[11px] text-amber-600 dark:text-amber-400">
+                                {formatStatus(line.match_reason_code)}
+                              </p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                            {line.week_start || line.week_end
+                              ? `${formatDate(line.week_start)} – ${formatDate(line.week_end)}`
+                              : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <span
+                              className={cn(
+                                'inline-flex items-center border px-2 py-0.5 text-[10px] font-medium',
+                                statusChipTone(needsAction ? 'needs-action' : 'paid'),
+                              )}
+                            >
+                              {formatStatus(line.match_status)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-foreground">
+                            {String(line.hours_billed)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                            {formatAmount(line.pay_rate)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
                             {formatAmount(line.line_amount)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <LineMetric
-                          label="Hours"
-                          value={String(line.hours_billed)}
-                        />
-                        <LineMetric
-                          label="Rate"
-                          value={formatAmount(line.pay_rate)}
-                        />
-                        <LineMetric
-                          label="Amount"
-                          value={formatAmount(line.line_amount)}
-                        />
-                        <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-                          <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-                            PO line
-                          </p>
-                          <div className="mt-1">
-                            <PoLineChip value={line.qb_po_line_id} />
-                          </div>
-                        </div>
-                      </div>
-
-                      {line.match_reason_code && (
-                        <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-                          <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                          <span>{formatStatus(line.match_reason_code)}</span>
-                        </div>
-                      )}
-
-                      {isReviewableInvoice && needsAction && (
-                        <div className="mt-3 flex justify-end">
-                          <AxiomInvoiceLineApproveButton
-                            invoiceId={invoice.invoice_id}
-                            invoiceLineId={line.invoice_line_id}
-                            disabled={[
-                              'QB_CREATED',
-                              'PAID',
-                              'PARTIALLY_PAID',
-                              'CLOSED',
-                            ].includes(invoice.status)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {ref ? (
+                              <span className="inline-flex flex-wrap items-center gap-1">
+                                <span className="inline-flex items-center border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                  PO {ref.poId}
+                                </span>
+                                {ref.lineId && (
+                                  <span className="inline-flex items-center border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                    L{ref.lineId}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] italic text-muted-foreground/70">
+                                Not matched
+                              </span>
+                            )}
+                          </td>
+                          {isReviewableInvoice && (
+                            <td className="whitespace-nowrap px-3 py-2 text-right">
+                              {needsAction ? (
+                                <AxiomInvoiceLineApproveButton
+                                  invoiceId={invoice.invoice_id}
+                                  invoiceLineId={line.invoice_line_id}
+                                  disabled={[
+                                    'QB_CREATED',
+                                    'PAID',
+                                    'PARTIALLY_PAID',
+                                    'CLOSED',
+                                  ].includes(invoice.status)}
+                                />
+                              ) : null}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t-2 border-border bg-muted/30 font-medium">
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-foreground" colSpan={5}>
+                        Total
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {formatAmount(lineTotal)}
+                      </td>
+                      <td className="px-3 py-2" />
+                      {isReviewableInvoice && <td className="px-3 py-2" />}
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             )}
           </Card>
-        </div>
-
-        {/* Sidebar */}
-        <aside className="space-y-6">
-          <Card className="overflow-hidden p-0">
-            <div className="border-b border-border/60 bg-muted/30 px-5 py-3">
-              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                Details
-              </p>
-            </div>
-            <dl className="divide-y divide-border/40">
-              <DetailRow
-                icon={<Building2 className="size-3" />}
-                label="Vendor"
-                value={invoice.vendor_name ?? 'N/A'}
-              />
-              <DetailRow
-                icon={<CalendarDays className="size-3" />}
-                label="Submitted"
-                value={formatDate(invoice.submitted_at ?? invoice.invoice_date)}
-              />
-              <DetailRow
-                icon={<CheckCircle2 className="size-3" />}
-                label="Validated"
-                value={formatDate(invoice.validated_at)}
-              />
-              <DetailRow
-                icon={<CheckCircle2 className="size-3" />}
-                label="Approved"
-                value={formatDate(invoice.approved_at)}
-              />
-              <DetailRow
-                icon={<Hash className="size-3" />}
-                label="QuickBooks bill"
-                value={invoice.qb_bill_id ?? 'Pending'}
-                valueClassName="font-mono text-xs"
-              />
-              {invoice.linked_ticket_number && (
-                <DetailRow
-                  icon={<TicketCheck className="size-3" />}
-                  label="Linked ticket"
-                  value={invoice.linked_ticket_number}
-                />
-              )}
-            </dl>
-          </Card>
 
           <Card className="overflow-hidden p-0">
-            <div className="border-b border-border/60 bg-muted/30 px-5 py-3">
-              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
-                Invoice journey
-              </p>
-              <h2 className="mt-0.5 text-base font-semibold text-foreground">
-                Timeline
-              </h2>
+            <div className="border-b border-border bg-muted/40 px-3 py-2">
+              <p className="ax-label text-foreground">Timeline</p>
             </div>
-            <div className="p-5">
+            <div className="p-3">
               <InvoiceLifecycleTimeline
                 events={invoice.lifecycle_events}
                 audience="axiom"
               />
             </div>
           </Card>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-3">
+          <Card className="overflow-hidden p-0">
+            <div className="border-b border-border bg-muted/40 px-3 py-2">
+              <p className="ax-label text-foreground">Details</p>
+            </div>
+            <dl className="divide-y divide-border text-sm">
+              {details.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-baseline justify-between gap-3 px-3 py-2"
+                >
+                  <dt className="ax-label shrink-0 text-muted-foreground">{row.label}</dt>
+                  <dd
+                    className={cn(
+                      'truncate text-right font-medium text-foreground',
+                      row.mono && 'font-mono text-xs',
+                    )}
+                    title={row.value}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+
+          {attachments.length > 0 && (
+            <Card className="overflow-hidden p-0">
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+                <p className="ax-label text-foreground">Attachments</p>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {attachments.length}
+                </span>
+              </div>
+              <div className="p-3">
+                <InvoiceAttachmentList
+                  invoiceId={invoiceId}
+                  files={attachments}
+                  basePath="/api/axiom/vendor-invoices"
+                  showHeading={false}
+                />
+              </div>
+            </Card>
+          )}
         </aside>
       </div>
     </div>
   );
 }
-
-function SummaryItem({
-  icon,
-  label,
-  value,
-  valueClassName,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  valueClassName?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-0.5 bg-background px-5 py-3">
-      <dt className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-        {icon}
-        {label}
-      </dt>
-      <dd
-        className={`text-sm font-medium text-foreground ${valueClassName ?? ''}`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function LineMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-      <p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/60">
-        {label}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
-    </div>
-  );
-}
-
-function DetailRow({
-  icon,
-  label,
-  value,
-  valueClassName,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  valueClassName?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-5 py-2.5">
-      <dt className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-        {icon}
-        {label}
-      </dt>
-      <dd
-        className={`truncate text-right text-sm font-medium text-foreground ${valueClassName ?? ''}`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-

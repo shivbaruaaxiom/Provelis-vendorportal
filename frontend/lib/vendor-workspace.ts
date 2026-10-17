@@ -110,6 +110,34 @@ export async function loadVendorTickets() {
   return { error: result.error, tickets: result.data };
 }
 
+export interface VendorOnboardingStep {
+  key: string;
+  title: string;
+  description: string;
+  complete: boolean;
+  action_label: string;
+  action_href: string;
+}
+
+export interface VendorOnboardingData {
+  dismissed: boolean;
+  all_complete: boolean;
+  completed_count: number;
+  total_count: number;
+  steps: VendorOnboardingStep[];
+}
+
+export async function loadVendorOnboarding() {
+  const result = await loadVendorPayload<VendorOnboardingData>('/api/v1/vendor/onboarding', {
+    dismissed: false,
+    all_complete: false,
+    completed_count: 0,
+    total_count: 0,
+    steps: [],
+  });
+  return { error: result.error, onboarding: result.data };
+}
+
 export function formatWorkspaceDate(value: string | null) {
   if (!value) {
     return 'N/A';

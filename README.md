@@ -1,7 +1,7 @@
-Axiom Vendor Portal
+Provelis Vendor Portal
 Overview
 
-The Axiom Vendor Portal is a vendor governance and financial control platform designed to manage vendor invoicing, communication, and payment workflows with enterprise-grade accuracy, security, and auditability.
+Part of the Provelis Compass portal layer (formerly branded "Axiom"). The Vendor Portal is a vendor governance and financial control platform designed to manage vendor invoicing, communication, and payment workflows with enterprise-grade accuracy, security, and auditability.
 
 This system replaces fragmented email-based processes with a structured, rule-driven platform integrated with QuickBooks and internal financial workflows.
 

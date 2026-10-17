@@ -43,6 +43,10 @@ class VendorUser(TimestampMixin, Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    onboarding_dismissed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     __table_args__ = (
         sa.Index(
             "uq_vendor_users_email_lower",

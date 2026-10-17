@@ -5,13 +5,10 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Download,
   Eye,
   FileText,
   History,
-  ShieldAlert,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -135,12 +132,12 @@ function VersionLine({
 }) {
   return (
     <div
-      className={`rounded-lg border ${compact ? 'px-2.5 py-2' : 'px-3 py-2'} ${
+      className={`border bg-muted/20 ${compact ? 'px-2.5 py-2' : 'px-3 py-2'} ${
         emphasis === 'approved'
-          ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/20'
+          ? 'border-l-2 border-l-emerald-500/70'
           : emphasis === 'pending'
-            ? 'border-amber-200 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/20'
-            : 'bg-muted/30'
+            ? 'border-l-2 border-l-amber-500/70'
+            : ''
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -303,38 +300,38 @@ export function AxiomVendorComplianceDocuments({ vendor }: AxiomVendorCompliance
         </div>
       )}
 
-      <div className="flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Compliance documents</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{vendor.vendor_name} document review workspace</p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[620px]">
+      <div className="flex flex-col gap-2 border-b pb-2 lg:flex-row lg:items-center lg:justify-between">
+        <h2 className="ax-label text-foreground">Compliance documents</h2>
+        <div className="flex flex-wrap items-stretch border border-border bg-card">
           <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
+            className={`flex items-baseline gap-2 border-r border-border px-3 py-1.5 ${
               summary.canInvoice
-                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400'
-                : 'border-red-200 bg-red-50/70 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400'
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-destructive'
             }`}
           >
-            {summary.canInvoice ? <ShieldCheck className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase text-muted-foreground">Invoice eligibility</p>
-              <p className="truncate text-sm font-semibold">{summary.canInvoice ? 'Allowed' : `${summary.blockers.length} blockers`}</p>
-            </div>
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Invoice eligibility
+            </span>
+            <span className="text-sm font-bold">
+              {summary.canInvoice ? 'Allowed' : `${summary.blockers.length} blockers`}
+            </span>
           </div>
-          <div className="flex items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2">
-            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase text-muted-foreground">Required approved</p>
-              <p className="truncate text-sm font-semibold text-foreground">{summary.approvedRequired} of {summary.requiredCount}</p>
-            </div>
+          <div className="flex items-baseline gap-2 border-r border-border px-3 py-1.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Required approved
+            </span>
+            <span className="text-sm font-bold tabular-nums text-foreground">
+              {summary.approvedRequired}/{summary.requiredCount}
+            </span>
           </div>
-          <div className="flex items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2">
-            <Clock className="size-4 shrink-0 text-amber-600" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase text-muted-foreground">Awaiting review</p>
-              <p className="truncate text-sm font-semibold text-foreground">{summary.pending} uploads</p>
-            </div>
+          <div className="flex items-baseline gap-2 px-3 py-1.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Awaiting review
+            </span>
+            <span className="text-sm font-bold tabular-nums text-foreground">
+              {summary.pending}
+            </span>
           </div>
         </div>
       </div>
@@ -369,7 +366,7 @@ export function AxiomVendorComplianceDocuments({ vendor }: AxiomVendorCompliance
               <TableRow key={document.document_id} className="align-middle">
                 <TableCell className="py-3">
                   <div className="flex items-center gap-3">
-                    <div className={`flex shrink-0 items-center justify-center rounded-xl border p-2 shadow-sm ${document.status === 'APPROVED' ? 'border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-400' : 'bg-background'}`}>
+                    <div className="flex shrink-0 items-center justify-center border bg-muted p-2 text-muted-foreground">
                       <FileText className="size-4" />
                     </div>
                     <div className="min-w-0">

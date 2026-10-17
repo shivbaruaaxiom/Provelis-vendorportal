@@ -6,18 +6,14 @@ import {
   AlertCircle,
   CalendarDays,
   CheckCircle2,
-  Clock,
   Download,
-  FileText,
+  FileSignature,
   Info,
   MessageSquarePlus,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   Upload,
   X,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Card } from '@/components/ui/card';
@@ -142,20 +138,20 @@ function formatStatus(status: string) {
     .join(' ');
 }
 
-function statusBadgeClass(status: string) {
+function statusChipClass(status: string) {
   if (status === 'APPROVED') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400';
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400';
   }
   if (status === 'PENDING_REVIEW' || status === 'PENDING_REPLACEMENT_REVIEW') {
-    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400';
+    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400';
   }
   if (status === 'EXPIRED') {
-    return 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-400';
+    return 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-400';
   }
   if (status === 'REJECTED') {
-    return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400';
+    return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400';
   }
-  return 'border-muted bg-muted/40 text-muted-foreground';
+  return 'border-border bg-muted text-muted-foreground';
 }
 
 function documentBlocksInvoice(document: ComplianceDocument) {
@@ -167,6 +163,16 @@ function documentBlocksInvoice(document: ComplianceDocument) {
     return false;
   }
   return document.status !== 'APPROVED';
+}
+
+// Compliance document types that are satisfied by signing in the Agreements
+// module (native ACA e-signature) rather than by uploading a file. For these,
+// the primary action is "Sign in Agreements" — manual upload stays only as a
+// quiet fallback for a vendor bringing a pre-signed copy from outside.
+const ACA_SIGNABLE_DOCUMENT_TYPES = new Set(['SSA']);
+
+function isAcaSignable(document: ComplianceDocument) {
+  return ACA_SIGNABLE_DOCUMENT_TYPES.has(document.document_type.toUpperCase());
 }
 
 function actionLabel(document: ComplianceDocument) {
@@ -191,52 +197,6 @@ function ticketUrl(document: ComplianceDocument) {
     params.set('complianceVersionId', version.version_id);
   }
   return `/vendor/tickets?${params.toString()}`;
-}
-
-function VersionSummary({
-  label,
-  version,
-  tone,
-  fileUrl,
-}: {
-  label: string;
-  version: ComplianceVersion;
-  tone: 'approved' | 'pending' | 'neutral';
-  fileUrl: string;
-}) {
-  const toneClass =
-    tone === 'approved'
-      ? 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20'
-      : tone === 'pending'
-        ? 'border-amber-200 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20'
-        : 'bg-muted/30';
-
-  return (
-    <div className={`rounded-lg border px-3 py-2 ${toneClass}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">{label}</span>
-          <Badge variant="outline" className={statusBadgeClass(version.status)}>
-            {formatStatus(version.status)}
-          </Badge>
-        </div>
-        <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-          <a href={fileUrl} target="_blank" rel="noreferrer">
-            <Download className="mr-1 size-3.5" />
-            View
-          </a>
-        </Button>
-      </div>
-      <p className="mt-1 truncate text-sm font-medium text-foreground">{version.file_name}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        v{version.version_no} uploaded {formatDate(version.submitted_at)}
-        {version.expires_at ? `, expires ${formatDate(version.expires_at)}` : ''}
-      </p>
-      {version.rejection_reason && (
-        <p className="mt-1 text-xs font-medium text-destructive">{version.rejection_reason}</p>
-      )}
-    </div>
-  );
 }
 
 function UploadDialog({
@@ -284,13 +244,13 @@ function UploadDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="rounded-lg border bg-muted/30 p-3">
+          <div className="border border-border bg-muted/30 px-3 py-2">
             <p className="text-sm font-medium text-foreground">{document.label}</p>
             <p className="mt-1 text-xs text-muted-foreground">{document.description || 'Compliance document required by Axiom.'}</p>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">File</label>
+            <label className="ax-label text-muted-foreground">File</label>
             <input
               ref={fileRef}
               type="file"
@@ -318,7 +278,7 @@ function UploadDialog({
                 setSelectedFile(event.dataTransfer.files.item(0));
               }}
               className={cn(
-                'flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-7 text-center transition-colors',
+                'flex w-full flex-col items-center justify-center gap-2 border border-dashed px-6 py-6 text-center transition-colors',
                 file
                   ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20'
                   : isDraggingFile
@@ -349,7 +309,7 @@ function UploadDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Expiry date</label>
+              <label className="ax-label text-muted-foreground">Expiry date</label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -379,7 +339,7 @@ function UploadDialog({
               </Popover>
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <label className="text-sm font-medium text-foreground">Notes</label>
+              <label className="ax-label text-muted-foreground">Notes</label>
               <Textarea
                 rows={3}
                 value={note}
@@ -394,7 +354,7 @@ function UploadDialog({
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             <Upload className="mr-1.5 size-4" />
-            {isSubmitting ? 'Submitting...' : 'Submit for review'}
+            {isSubmitting ? 'Submitting…' : 'Submit for review'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -404,7 +364,7 @@ function UploadDialog({
 
 function UploadToast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-lg">
+    <div className="fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 border border-border bg-card px-4 py-3 shadow-lg">
       <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
       <p className="text-sm font-medium text-foreground">{message}</p>
       <button onClick={onDismiss} className="ml-2 text-muted-foreground hover:text-foreground" aria-label="Dismiss">
@@ -480,99 +440,83 @@ export default function ComplianceDocumentsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">Vendor Compliance</p>
-          <h1 className="mt-2 text-3xl font-semibold text-foreground">Compliance Documents</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Upload required compliance documents for Axiom review. Approved documents stay active until Axiom approves a replacement.
-          </p>
-        </div>
-        <Badge
-          variant="outline"
-          className={
-            summary.canInvoice
-              ? 'w-fit border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
-              : 'w-fit border-red-200 bg-red-50 px-3 py-1 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400'
-          }
-        >
-          {summary.canInvoice ? 'Invoice submission available' : 'Invoice submission blocked'}
-        </Badge>
-      </section>
-
+    <div className="space-y-3">
       {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive">
+        <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm font-medium text-destructive">
           {error}
-        </div>
+        </p>
       )}
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            {summary.canInvoice ? (
-              <ShieldCheck className="size-5 text-emerald-600" />
-            ) : (
-              <ShieldAlert className="size-5 text-destructive" />
+      {/* KPI strip — eligibility carries the invoice-gate signal, no floating badge */}
+      <div className="flex flex-wrap items-stretch border border-border bg-card">
+        <div className="flex items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            Invoice eligibility
+          </span>
+          <span
+            className={cn(
+              'text-sm font-bold tabular-nums',
+              summary.canInvoice
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-destructive',
             )}
-            <div>
-              <p className="text-xs font-medium uppercase text-muted-foreground">Invoice eligibility</p>
-              <p className={`text-lg font-semibold ${summary.canInvoice ? 'text-emerald-600' : 'text-destructive'}`}>
-                {summary.canInvoice ? 'Allowed' : `${summary.blockerCount} blockers`}
-              </p>
-            </div>
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="size-5 text-emerald-600" />
-            <div>
-              <p className="text-xs font-medium uppercase text-muted-foreground">Required approved</p>
-              <p className="text-lg font-semibold text-foreground">
-                {summary.approvedRequiredCount} of {summary.requiredCount}
-              </p>
-            </div>
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <Clock className="size-5 text-amber-600" />
-            <div>
-              <p className="text-xs font-medium uppercase text-muted-foreground">Awaiting review</p>
-              <p className="text-lg font-semibold text-foreground">{summary.pendingCount} uploads</p>
-            </div>
-          </div>
-        </Card>
+          >
+            {summary.canInvoice ? 'Allowed' : `${summary.blockerCount} blocked`}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            Required approved
+          </span>
+          <span className="text-sm font-bold tabular-nums text-foreground">
+            {summary.approvedRequiredCount} of {summary.requiredCount}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            Awaiting review
+          </span>
+          <span
+            className={cn(
+              'text-sm font-bold tabular-nums',
+              summary.pendingCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground',
+            )}
+          >
+            {summary.pendingCount}
+          </span>
+          <span className="hidden text-[11px] text-muted-foreground lg:inline">
+            upload{summary.pendingCount === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-800 dark:bg-amber-950/20">
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400" />
-          <div>
-            <p className="text-sm font-medium text-amber-900 dark:text-amber-300">Review-controlled replacement flow</p>
-            <p className="mt-1 text-sm text-amber-800/80 dark:text-amber-300/80">
-              You can submit new files, but approved documents cannot be deleted or overwritten from the vendor side. Replacements become active only after Axiom approval.
-            </p>
-          </div>
-        </div>
+      {/* Replacement-flow note — one line, square */}
+      <div className="flex items-start gap-2 border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/20">
+        <Info className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+        <p className="text-amber-900 dark:text-amber-300">
+          <span className="font-medium">Review-controlled replacement flow.</span>{' '}
+          <span className="text-amber-800/80 dark:text-amber-300/80">
+            You can submit new files, but approved documents cannot be deleted or overwritten from
+            the vendor side — replacements become active only after Axiom approval.
+          </span>
+        </p>
       </div>
 
       <Card className="overflow-hidden p-0">
-        <div className="flex flex-col gap-2 border-b px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-foreground">Required document categories</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              These requirements are loaded from the backend and can be updated when the final list is approved.
-            </p>
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+          <div className="flex items-baseline gap-2">
+            <p className="ax-label text-foreground">Required documents</p>
+            <span className="text-[11px] text-muted-foreground">{documents.length}</span>
           </div>
           <Button
             variant="outline"
             size="sm"
+            className="h-7 px-2 text-xs"
             onClick={() => void refreshComplianceDocuments()}
             disabled={isRefreshing}
           >
-            <RefreshCw className="mr-1.5 size-3.5" />
-            {isRefreshing ? 'Refreshing...' : 'Refresh'}
+            <RefreshCw className={cn('mr-1.5 size-3.5', isRefreshing && 'animate-spin')} />
+            {isRefreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
         </div>
 
@@ -580,116 +524,172 @@ export default function ComplianceDocumentsPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="min-w-[280px]">Document</TableHead>
-                <TableHead className="min-w-[320px]">Current file</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Invoice gate</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="ax-label">Document</TableHead>
+                <TableHead className="ax-label">Type</TableHead>
+                <TableHead className="ax-label min-w-[220px]">Current file</TableHead>
+                <TableHead className="ax-label">Expires</TableHead>
+                <TableHead className="ax-label">Status</TableHead>
+                <TableHead className="ax-label">Gate</TableHead>
+                <TableHead className="ax-label text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                    Loading compliance documents...
+                  <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+                    Loading compliance documents…
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && documents.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
                     No compliance document requirements are available yet.
                   </TableCell>
                 </TableRow>
               )}
-              {documents.map((document) => (
-                <TableRow key={document.document_id}>
-                  <TableCell>
-                    <div className="flex items-start gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
-                        <FileText className="size-5 text-muted-foreground" />
+              {documents.map((document) => {
+                const primary = document.active_version ?? document.pending_version;
+                const rejection = document.versions.find(
+                  (version) => version.status === 'REJECTED',
+                )?.rejection_reason;
+                const blocks = documentBlocksInvoice(document);
+                // For ACA-backed docs (SSA) that still need a signature, steer the
+                // vendor to sign in Agreements rather than upload a file.
+                const needsSignature =
+                  isAcaSignable(document) &&
+                  !document.pending_version &&
+                  document.status !== 'APPROVED';
+                return (
+                  <TableRow key={document.document_id}>
+                    <TableCell className="align-top">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="font-medium text-foreground"
+                          title={document.description || undefined}
+                        >
+                          {document.label}
+                        </span>
+                        {document.is_required && (
+                          <span className="inline-flex items-center border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Required
+                          </span>
+                        )}
                       </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium text-foreground">{document.label}</p>
-                          {document.is_required && <Badge variant="secondary">Required</Badge>}
+                      {rejection && (
+                        <p className="mt-0.5 text-xs font-medium text-destructive">{rejection}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="align-top whitespace-nowrap font-mono text-xs text-muted-foreground">
+                      {document.document_type}
+                    </TableCell>
+                    <TableCell className="align-top">
+                      {primary ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={versionFileUrl(document, primary)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex max-w-[16rem] items-center gap-1.5 truncate font-mono text-xs text-primary hover:underline"
+                              title={`v${primary.version_no} · uploaded ${formatDate(primary.submitted_at) ?? '—'}`}
+                            >
+                              <Download className="size-3.5 shrink-0" />
+                              <span className="truncate">{primary.file_name}</span>
+                            </a>
+                          </div>
+                          {document.active_version && document.pending_version ? (
+                            <span className="inline-flex items-center border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
+                              Replacement in review
+                            </span>
+                          ) : !document.active_version && document.pending_version ? (
+                            <span className="inline-flex items-center border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
+                              Pending first approval
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">
+                              v{primary.version_no} · {formatDate(primary.submitted_at)}
+                            </span>
+                          )}
                         </div>
-                        <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{document.document_type}</p>
-                        <p className="mt-1 max-w-md text-sm text-muted-foreground">{document.description || 'Compliance document required by Axiom.'}</p>
-                        {document.versions.find((version) => version.status === 'REJECTED')?.rejection_reason && (
-                          <p className="mt-2 text-xs font-medium text-destructive">
-                            {document.versions.find((version) => version.status === 'REJECTED')?.rejection_reason}
-                          </p>
+                      ) : (
+                        <span className="text-sm text-muted-foreground/60">No file</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="align-top whitespace-nowrap text-xs text-muted-foreground">
+                      {formatDate(primary?.expires_at) ?? '—'}
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <span
+                        className={cn(
+                          'inline-flex items-center border px-2 py-0.5 text-[10px] font-medium',
+                          statusChipClass(document.status),
+                        )}
+                      >
+                        {formatStatus(document.status)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      {blocks ? (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-destructive">
+                          <AlertCircle className="size-3.5" />
+                          Blocks
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="size-3.5" />
+                          Clear
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="align-top text-right">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
+                          <Link href={ticketUrl(document)}>
+                            <MessageSquarePlus className="mr-1 size-3.5" />
+                            Raise ticket
+                          </Link>
+                        </Button>
+                        {needsSignature ? (
+                          <>
+                            {/* Primary path for agreement-backed docs: sign in-portal.
+                                Signing auto-creates the approved version (no upload). */}
+                            <Button asChild size="sm" className="h-7 px-2 text-xs">
+                              <Link href="/vendor/agreements">
+                                <FileSignature className="mr-1 size-3.5" />
+                                Sign in Agreements
+                              </Link>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-muted-foreground"
+                              onClick={() => setUploadTarget(document)}
+                            >
+                              Upload signed copy
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant={document.status === 'APPROVED' ? 'outline' : 'default'}
+                            className="h-7 px-2 text-xs"
+                            disabled={Boolean(document.pending_version)}
+                            onClick={() => setUploadTarget(document)}
+                          >
+                            {document.status === 'APPROVED' ? (
+                              <RefreshCw className="mr-1 size-3.5" />
+                            ) : (
+                              <Upload className="mr-1 size-3.5" />
+                            )}
+                            {actionLabel(document)}
+                          </Button>
                         )}
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-2">
-                      {document.active_version && (
-                        <VersionSummary
-                          label={document.active_version.status === 'EXPIRED' ? 'Expired active file' : 'Active approved file'}
-                          version={document.active_version}
-                          tone={document.active_version.status === 'APPROVED' ? 'approved' : 'neutral'}
-                          fileUrl={versionFileUrl(document, document.active_version)}
-                        />
-                      )}
-                      {document.pending_version && (
-                        <VersionSummary
-                          label={document.active_version ? 'Pending replacement' : 'Pending first approval'}
-                          version={document.pending_version}
-                          tone="pending"
-                          fileUrl={versionFileUrl(document, document.pending_version)}
-                        />
-                      )}
-                      {!document.active_version && !document.pending_version && (
-                        <p className="text-sm italic text-muted-foreground">No file uploaded yet</p>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={statusBadgeClass(document.status)}>
-                      {formatStatus(document.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {documentBlocksInvoice(document) ? (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-destructive">
-                        <AlertCircle className="size-4" />
-                        Blocks invoicing
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-emerald-600">
-                        <CheckCircle2 className="size-4" />
-                        Clear
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={ticketUrl(document)}>
-                          <MessageSquarePlus className="mr-1.5 size-3.5" />
-                          Raise ticket
-                        </Link>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={document.status === 'APPROVED' ? 'outline' : 'default'}
-                        disabled={Boolean(document.pending_version)}
-                        onClick={() => setUploadTarget(document)}
-                      >
-                        {document.status === 'APPROVED' ? (
-                          <RefreshCw className="mr-1.5 size-3.5" />
-                        ) : (
-                          <Upload className="mr-1.5 size-3.5" />
-                        )}
-                        {actionLabel(document)}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

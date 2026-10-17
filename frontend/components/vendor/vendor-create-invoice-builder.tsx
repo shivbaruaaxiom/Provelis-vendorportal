@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -10,8 +11,6 @@ import {
   ArrowUpAZ,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
-  Inbox,
   Loader2,
   Paperclip,
   Plus,
@@ -19,7 +18,6 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Card } from '@/components/ui/card';
@@ -182,88 +180,16 @@ function formatInvoiceDateLabel(value: string) {
   return date.toLocaleDateString();
 }
 
-function getInitials(displayName: string) {
-  const parts = displayName
-    .replace(/,/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-const AVATAR_PALETTE = [
-  'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200',
-  'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200',
-  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200',
-  'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-200',
-  'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200',
-  'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-200',
-  'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-200',
-];
-
-function getAvatarColor(key: string) {
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) {
-    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
-}
-
 /* ------------------------------------------------------------------ */
-/*  Document Type Select                                              */
+/*  Shared bits — one-line panel header                               */
 /* ------------------------------------------------------------------ */
 
-function DocumentTypeSelect({
-  value,
-  onChange,
-}: {
-  value: DocumentType;
-  onChange: (value: DocumentType) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  const selected = DOCUMENT_TYPE_OPTIONS.find((o) => o.value === value);
-
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [open]);
-
+/** Slim one-line card header — ax-label title, optional count/meta inline. */
+function PanelHeader({ title, meta }: { title: string; meta?: string }) {
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 text-sm text-foreground hover:bg-muted/30"
-      >
-        <span>{selected?.label ?? value}</span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-      </button>
-
-      {open && (
-        <div className="absolute bottom-full left-0 z-50 mb-1 w-full overflow-hidden rounded-md border border-border bg-background shadow-lg">
-          {DOCUMENT_TYPE_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted ${option.value === value ? 'bg-muted font-medium text-foreground' : 'text-foreground'
-                }`}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+      <p className="ax-label text-foreground">{title}</p>
+      {meta ? <span className="text-[11px] text-muted-foreground">{meta}</span> : null}
     </div>
   );
 }
@@ -288,8 +214,8 @@ function UploadZone({
   onFileRemoved: (fileKey: string) => void;
 }) {
   const [isDragging, setIsDragging] = useState(false);
-  const inputId = `vendor-invoice-upload-${selectedType.toLowerCase()}`;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   function handleFilesAdded(files: FileList) {
     const selectedFiles = Array.from(files);
     if (selectedFiles.length > 0) {
@@ -298,28 +224,11 @@ function UploadZone({
   }
 
   return (
-    <div
-      className={`rounded-2xl border border-dashed p-5 transition-colors ${isDragging ? 'border-primary bg-primary/5' : 'border-border bg-muted/20'
-        }`}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={(event) => {
-        event.preventDefault();
-        setIsDragging(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setIsDragging(false);
-        if (event.dataTransfer.files.length > 0) {
-          handleFilesAdded(event.dataTransfer.files);
-        }
-      }}
-    >
+    <div className="space-y-3 p-3">
+      <p className="text-sm text-muted-foreground">{description}</p>
+
       <input
         ref={fileInputRef}
-        id={inputId}
         type="file"
         className="sr-only"
         multiple
@@ -332,75 +241,111 @@ function UploadZone({
         }}
       />
 
-      <div className="flex items-start gap-3">
-        <div className="inline-flex size-11 items-center justify-center rounded-2xl bg-background text-primary">
-          <Upload className="size-5" />
+      {/* Doc-type + browse on one toolbar line — no big icon tile */}
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1.5">
+          <label className="ax-label text-muted-foreground">Document type</label>
+          <Select value={selectedType} onValueChange={(value) => onTypeChange(value as DocumentType)}>
+            <SelectTrigger className="h-9 w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DOCUMENT_TYPE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-foreground">Document upload</p>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload className="mr-1.5 size-4" />
+          Browse files
+        </Button>
+      </div>
 
-          <div className="mt-4 max-w-xs space-y-2">
-            <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-              Document type
-            </label>
-            <DocumentTypeSelect value={selectedType} onChange={onTypeChange} />
-          </div>
+      <div
+        className={cn(
+          'flex items-center justify-center border border-dashed px-3 py-4 text-center text-xs transition-colors',
+          isDragging
+            ? 'border-primary bg-primary/5 text-foreground'
+            : 'border-border bg-muted/20 text-muted-foreground',
+        )}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+          if (event.dataTransfer.files.length > 0) {
+            handleFilesAdded(event.dataTransfer.files);
+          }
+        }}
+      >
+        Drag and drop files here, or use Browse. Accepts PDF, DOC, XLS, CSV, and images.
+      </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Inbox className="mr-1.5 size-4" />
-              Drag and drop or browse
-            </Button>
-          </div>
-
-          {documents.length > 0 && (
-            <div className="mt-4 space-y-2">
+      {documents.length > 0 && (
+        <div className="overflow-hidden border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40">
+              <tr className="text-left">
+                <th className="ax-label px-3 py-2">File</th>
+                <th className="ax-label px-3 py-2">Type</th>
+                <th className="ax-label px-3 py-2 text-right">Size</th>
+                <th className="ax-label px-3 py-2 text-right" aria-label="Remove" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
               {documents.map(({ file, type }) => (
-                <div
-                  key={getDocumentFileKey(file, type)}
-                  className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-sm"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-medium text-foreground">
-                        {getDocumentFilePath(file)}
-                      </p>
-                      <Badge variant="secondary">{formatDocumentType(type)}</Badge>
-                    </div>
-                    <p className="text-muted-foreground">
-                      {(file.size / 1024 / 1024).toFixed(2)} MB
-                    </p>
-                  </div>
-                  <div className="ml-3 flex items-center gap-2">
-                    <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                <tr key={getDocumentFileKey(file, type)} className="hover:bg-muted/40">
+                  <td
+                    className="max-w-[16rem] truncate px-3 py-2 font-medium text-foreground"
+                    title={getDocumentFilePath(file)}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
+                      {getDocumentFilePath(file)}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                    {formatDocumentType(type)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
                     <button
                       type="button"
-                      className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      onClick={() =>
-                        onFileRemoved(getDocumentFileKey(file, type))
-                      }
+                      className="p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      onClick={() => onFileRemoved(getDocumentFileKey(file, type))}
                       aria-label={`Remove ${file.name}`}
                     >
                       <X className="size-3.5" />
                     </button>
-                  </div>
-                </div>
+                  </td>
+                </tr>
               ))}
-            </div>
-          )}
+            </tbody>
+          </table>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Wizard Stepper                                                    */
+/*  Wizard Stepper — hairline-divided strip, square edges             */
 /* ------------------------------------------------------------------ */
 
 function WizardStepper({
@@ -413,42 +358,42 @@ function WizardStepper({
   onStepClick: (step: number) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      {WIZARD_STEPS.map((step, index) => {
+    <div className="flex items-stretch overflow-hidden border border-border bg-card">
+      {WIZARD_STEPS.map((step) => {
         const isActive = step.id === currentStep;
         const isCompleted = step.id < currentStep;
         const isReachable = step.id <= furthestStep;
         return (
-          <div key={step.id} className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              disabled={!isReachable}
-              onClick={() => isReachable && onStepClick(step.id)}
-              className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : isCompleted
-                    ? 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/60 dark:text-green-300'
-                    : isReachable
-                      ? 'bg-muted text-foreground hover:bg-muted/70'
-                      : 'bg-muted/50 text-muted-foreground cursor-not-allowed'
-                }`}
-            >
-              <span
-                className={`flex size-5 items-center justify-center rounded-full text-xs ${isActive
-                    ? 'bg-primary-foreground/20'
-                    : isCompleted
-                      ? 'bg-green-200 dark:bg-green-800'
-                      : 'bg-background'
-                  }`}
-              >
-                {isCompleted ? <CheckCircle2 className="size-3.5" /> : step.id}
-              </span>
-              <span className="hidden sm:inline">{step.label}</span>
-            </button>
-            {index < WIZARD_STEPS.length - 1 && (
-              <div className="hidden h-px w-6 bg-border sm:block" />
+          <button
+            key={step.id}
+            type="button"
+            disabled={!isReachable}
+            onClick={() => isReachable && onStepClick(step.id)}
+            className={cn(
+              'flex flex-1 items-center gap-2 border-r border-border px-3 py-2 text-left text-xs transition-colors last:border-r-0',
+              isActive
+                ? 'bg-primary text-primary-foreground'
+                : isReachable
+                  ? 'text-foreground hover:bg-muted/50'
+                  : 'cursor-not-allowed text-muted-foreground',
             )}
-          </div>
+          >
+            <span
+              className={cn(
+                'flex size-5 shrink-0 items-center justify-center border text-[11px] font-bold tabular-nums',
+                isActive
+                  ? 'border-primary-foreground/40'
+                  : isCompleted
+                    ? 'border-primary text-primary'
+                    : 'border-border',
+              )}
+            >
+              {isCompleted ? <CheckCircle2 className="size-3.5" /> : step.id}
+            </span>
+            <span className="hidden font-medium uppercase tracking-[0.1em] sm:inline">
+              {step.label}
+            </span>
+          </button>
         );
       })}
     </div>
@@ -747,7 +692,7 @@ export function VendorCreateInvoiceBuilder({
         formData.append('document_types', document.type);
       });
 
-      const response = await fetch('/api/vendor/invoices', {
+      const response = await fetch(withBasePath('/api/vendor/invoices'), {
         method: 'POST',
         body: formData,
       });
@@ -865,106 +810,94 @@ export function VendorCreateInvoiceBuilder({
     const detailHref = submissionResult.invoiceId
       ? `/vendor/invoice-status/${encodeURIComponent(submissionResult.invoiceId)}`
       : '/vendor/invoice-status';
+    const isException = submissionResult.processingStatus === 'EXCEPTION';
+    const statusLabel =
+      submissionResult.processingStatus === 'QB_CREATED'
+        ? 'Approved'
+        : submissionResult.processingStatus === 'EXCEPTION'
+          ? 'Needs review'
+          : submissionResult.processingStatus === 'VALIDATED'
+            ? 'Pending approval'
+            : 'Submitted';
+    const statusTone =
+      submissionResult.processingStatus === 'QB_CREATED'
+        ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+        : isException
+          ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+          : 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400';
+    const nextText =
+      submissionResult.processingStatus === 'QB_CREATED'
+        ? 'Moving through the approval process according to your vendor terms.'
+        : isException
+          ? 'Axiom will review it and raise a portal ticket if a correction is needed.'
+          : 'Track its status any time on the invoice status page.';
 
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center">
-        <div className="w-full max-w-lg space-y-6">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className={`flex size-16 items-center justify-center rounded-full ${submissionResult.processingStatus === 'EXCEPTION'
-                ? 'bg-amber-100 dark:bg-amber-900/40'
-                : 'bg-green-100 dark:bg-green-900/40'
-              }`}>
-              {submissionResult.processingStatus === 'EXCEPTION' ? (
-                <AlertTriangle className="size-8 text-amber-600 dark:text-amber-400" />
-              ) : (
-                <CheckCircle2 className="size-8 text-green-600 dark:text-green-400" />
-              )}
-            </div>
-            <div>
-              <h1 className="text-2xl font-semibold text-foreground">Invoice submitted</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {submissionResult.processingStatus === 'EXCEPTION'
-                  ? 'Your invoice has been submitted and is moving through the approval process. Axiom will review it and raise a portal ticket if correction is required.'
-                  : 'Your invoice has been submitted and is moving through the approval process.'}
-              </p>
-            </div>
-          </div>
+      <div className="mx-auto max-w-2xl space-y-3">
+        {/* Slim status header row */}
+        <div className="flex items-center gap-2 border border-border bg-card px-3 py-2">
+          {isException ? (
+            <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+          ) : (
+            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+          )}
+          <p className="text-sm font-medium text-foreground">Invoice submitted</p>
+          <span
+            className={cn(
+              'ml-auto inline-flex items-center border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide',
+              statusTone,
+            )}
+          >
+            {statusLabel}
+          </span>
+        </div>
 
-          <Card className="divide-y divide-border overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4">
-              <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  Invoice number
-                </p>
-                <p className="mt-0.5 text-lg font-semibold text-foreground">
-                  {submissionResult.invoiceNumber}
-                </p>
-              </div>
-              <Badge className={
-                submissionResult.processingStatus === 'QB_CREATED'
-                  ? 'border-green-200 bg-green-100 text-green-700 dark:border-green-800 dark:bg-green-900/40 dark:text-green-300'
-                  : submissionResult.processingStatus === 'EXCEPTION'
-                    ? 'border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                    : 'border-blue-200 bg-blue-100 text-blue-700 dark:border-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
-              }>
-                {submissionResult.processingStatus === 'QB_CREATED'
-                  ? 'Approved'
-                  : submissionResult.processingStatus === 'EXCEPTION'
-                    ? 'Needs Review'
-                    : submissionResult.processingStatus === 'VALIDATED'
-                      ? 'Pending Approval'
-                      : 'Submitted'}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-2 divide-x divide-border">
-              <div className="px-5 py-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Candidate</p>
-                <p className="mt-0.5 font-medium text-foreground">{submissionResult.candidateName}</p>
-              </div>
-              <div className="px-5 py-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Billing period</p>
-                <p className="mt-0.5 font-medium text-foreground">
-                  {formatBillingPeriodLabel(submissionResult.billingPeriod)}
-                </p>
-              </div>
-            </div>
-
-            <div className="px-5 py-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice total</p>
-              <p className="mt-0.5 text-2xl font-semibold text-foreground">
-                {formatMoney(submissionResult.total)}
-              </p>
-            </div>
-
-            <div className="bg-muted/30 px-5 py-3">
-              <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">What happens next:</span>{' '}
-                {submissionResult.processingStatus === 'QB_CREATED'
-                  ? 'Your invoice has been submitted and is moving through the approval process according to your vendor terms.'
-                  : submissionResult.processingStatus === 'EXCEPTION'
-                    ? 'Your invoice has been submitted and is moving through the approval process. Axiom will review it and create a portal ticket if a correction is needed.'
-                    : 'Your invoice has been submitted and is moving through the approval process. You can track its status on the invoice status page.'}
-              </p>
-            </div>
-          </Card>
-
-          <div className="flex flex-col gap-3">
-            <Button
-              className="w-full"
-              onClick={() => {
-                router.push(detailHref);
-                router.refresh();
-              }}
+        {/* KPI strip — no big number panels */}
+        <div className="flex flex-wrap items-stretch border border-border bg-card">
+          {[
+            { label: 'Invoice', value: submissionResult.invoiceNumber, mono: true },
+            { label: 'Candidate', value: submissionResult.candidateName || '—' },
+            { label: 'Period', value: formatBillingPeriodLabel(submissionResult.billingPeriod) },
+            { label: 'Total', value: formatMoney(submissionResult.total), mono: true },
+          ].map((cell) => (
+            <div
+              key={cell.label}
+              className="flex min-w-0 items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0"
             >
-              <ArrowRight className="mr-2 size-4" />
-              View invoice
-            </Button>
-            <Button variant="outline" className="w-full" onClick={handleCreateAnother}>
-              <Plus className="mr-2 size-4" />
-              Create another invoice
-            </Button>
-          </div>
+              <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                {cell.label}
+              </span>
+              <span
+                className={cn(
+                  'truncate text-sm font-bold text-foreground',
+                  cell.mono && 'font-mono tabular-nums',
+                )}
+              >
+                {cell.value}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Next:</span> {nextText}
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              router.push(detailHref);
+              router.refresh();
+            }}
+          >
+            <ArrowRight className="mr-1.5 size-4" />
+            View invoice
+          </Button>
+          <Button size="sm" variant="outline" onClick={handleCreateAnother}>
+            <Plus className="mr-1.5 size-4" />
+            Create another invoice
+          </Button>
         </div>
       </div>
     );
@@ -976,249 +909,254 @@ export function VendorCreateInvoiceBuilder({
 
   function renderStep1() {
     return (
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold text-foreground">Who are you invoicing for?</h2>
-          <p className="text-sm text-muted-foreground">
-            Select the candidate you are creating this invoice for.
-          </p>
-        </div>
-
-        {isLoadingCompliance ? (
-          <div className="mt-5 flex items-start gap-3 rounded-xl border border-border bg-muted/20 p-4">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <Loader2 className="size-4 animate-spin text-primary" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">Checking compliance status</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Candidate selection is available while we verify your compliance document approvals.
-              </p>
-            </div>
+      <Card className="overflow-hidden p-0">
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+          <p className="ax-label text-foreground">Select candidate</p>
+          <div className="flex items-center gap-3">
+            {!isLoadingCompliance && complianceCanSubmitInvoice && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="size-3.5" />
+                Compliance approved
+              </span>
+            )}
+            {sourceWorkers.length > 0 && (
+              <span className="text-[11px] text-muted-foreground">
+                {filteredWorkers.length} of {sourceWorkers.length}
+              </span>
+            )}
           </div>
-        ) : !complianceCanSubmitInvoice ? (
-          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold">Compliance approval required</p>
-                  <p className="mt-1 text-sm">
-                    You can review and select a candidate, but you cannot continue to invoice details until Axiom
-                    approves all required compliance documents.
-                  </p>
-                  <p className="mt-2 text-xs">
-                    {complianceEligibilityError ||
-                      `${complianceBlockerCount} required document${complianceBlockerCount === 1 ? '' : 's'} need approval.`}
-                  </p>
-                </div>
+        </div>
+        <div className="space-y-3 p-3">
+          {/* Compliance status — only the actionable states get a row */}
+          {isLoadingCompliance ? (
+            <div className="flex items-center gap-2 border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Checking compliance status…
+            </div>
+          ) : !complianceCanSubmitInvoice ? (
+            <div className="flex flex-col gap-2 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <p>
+                  <span className="font-semibold">Compliance approval required.</span>{' '}
+                  {complianceEligibilityError ||
+                    `${complianceBlockerCount} required document${complianceBlockerCount === 1 ? '' : 's'} need approval.`}{' '}
+                  You can select a candidate but cannot continue until approved.
+                </p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2">
+              <div className="flex shrink-0 gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
                   className="border-amber-300 bg-background/80"
                   onClick={() => void refreshComplianceEligibility()}
                 >
                   Recheck
                 </Button>
-                <Button onClick={() => router.push('/vendor/compliance-documents')}>
-                  Go to Compliance Documents
+                <Button size="sm" onClick={() => router.push('/vendor/compliance-documents')}>
+                  Compliance docs
                 </Button>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <CheckCircle2 className="size-4" />
-            Compliance approved. You can continue after selecting a candidate.
-          </div>
-        )}
+          ) : null}
 
-        {workerLoadError && <div className="mt-4 text-sm text-destructive">{workerLoadError}</div>}
+          {workerLoadError && <p className="text-sm text-destructive">{workerLoadError}</p>}
 
-        {isLoadingWorkers && (
-          <div className="mt-5 flex items-center gap-2 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Loading candidates...
-          </div>
-        )}
+          {isLoadingWorkers && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Loading candidates…
+            </p>
+          )}
 
-        {!isLoadingWorkers && !workerLoadError && sourceWorkers.length === 0 && (
-          <div className="mt-5 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
-            No candidates are currently available for invoicing.
-          </div>
-        )}
+          {!isLoadingWorkers && !workerLoadError && sourceWorkers.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No candidates are currently available for invoicing.
+            </p>
+          )}
 
-        {!isLoadingWorkers && sourceWorkers.length > 0 && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-border bg-background">
-            <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/95 p-2 backdrop-blur">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={candidateSearch}
-                  onChange={(e) => setCandidateSearch(e.target.value)}
-                  placeholder="Search by name or worker ID"
-                  className="border-0 bg-transparent pl-9 pr-9 shadow-none focus-visible:ring-0"
-                />
-                {candidateSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setCandidateSearch('')}
-                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    aria-label="Clear search"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setCandidateSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-                }
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label={`Sort by name ${candidateSortDir === 'asc' ? 'ascending' : 'descending'}`}
-                title={`Name: ${candidateSortDir === 'asc' ? 'A–Z' : 'Z–A'}`}
-              >
-                {candidateSortDir === 'asc' ? (
-                  <ArrowDownAZ className="size-4" />
-                ) : (
-                  <ArrowUpAZ className="size-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {candidateSortDir === 'asc' ? 'A–Z' : 'Z–A'}
-                </span>
-              </button>
-            </div>
-
-            <div
-              className={`h-[520px] overflow-y-auto transition-opacity duration-150 ${isSearchPending ? 'opacity-70' : 'opacity-100'
-                }`}
-            >
-              {filteredWorkers.length === 0 ? (
-                <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                  No candidates match &ldquo;{debouncedCandidateSearch}&rdquo;.
+          {!isLoadingWorkers && sourceWorkers.length > 0 && (
+            <>
+              {/* Toolbar: short search + sort toggle on one line */}
+              <div className="flex items-center gap-2">
+                <div className="relative w-full sm:max-w-xs">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={candidateSearch}
+                    onChange={(e) => setCandidateSearch(e.target.value)}
+                    placeholder="Search by name or worker ID"
+                    className="pl-9 pr-9"
+                    aria-label="Search candidates"
+                  />
+                  {candidateSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setCandidateSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      aria-label="Clear search"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {filteredWorkers.map((worker) => {
-                    const isSelected = worker.worker_id === selectedWorkerId;
-                    const initials = getInitials(worker.display_name);
-                    const avatarColor = getAvatarColor(worker.worker_id);
-                    return (
-                      <li key={worker.worker_id} className="relative">
-                        {isSelected && (
-                          <span
-                            aria-hidden
-                            className="absolute inset-y-0 left-0 w-1 bg-primary"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleSelectCandidate(worker.worker_id)}
-                          className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${isSelected ? 'bg-primary/5' : 'hover:bg-muted/40'
-                            }`}
-                        >
-                          <span
-                            className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarColor}`}
-                            aria-hidden
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCandidateSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+                  }
+                  className="flex h-9 shrink-0 items-center gap-1.5 border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  title={`Name: ${candidateSortDir === 'asc' ? 'A–Z' : 'Z–A'}`}
+                >
+                  {candidateSortDir === 'asc' ? (
+                    <ArrowDownAZ className="size-4" />
+                  ) : (
+                    <ArrowUpAZ className="size-4" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {candidateSortDir === 'asc' ? 'A–Z' : 'Z–A'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Dense candidate table — no avatars/initials */}
+              <div className="overflow-hidden border border-border">
+                <div
+                  className={cn(
+                    'max-h-[460px] overflow-y-auto transition-opacity duration-150',
+                    isSearchPending ? 'opacity-70' : 'opacity-100',
+                  )}
+                >
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
+                      <tr className="text-left">
+                        <th className="ax-label px-3 py-2">Candidate</th>
+                        <th className="ax-label px-3 py-2">Worker ID</th>
+                        <th className="ax-label px-3 py-2 text-right">Rate</th>
+                        <th className="ax-label px-3 py-2 text-right" aria-label="Select" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredWorkers.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-3 py-6 text-center text-muted-foreground"
                           >
-                            {initials}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <p className="truncate text-sm font-medium text-foreground">
+                            No candidates match “{debouncedCandidateSearch}”.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredWorkers.map((worker) => {
+                          const isSelected = worker.worker_id === selectedWorkerId;
+                          return (
+                            <tr
+                              key={worker.worker_id}
+                              onClick={() => handleSelectCandidate(worker.worker_id)}
+                              className={cn(
+                                'cursor-pointer transition-colors',
+                                isSelected ? 'bg-primary/5' : 'hover:bg-muted/40',
+                              )}
+                            >
+                              <td className="relative max-w-[18rem] truncate px-3 py-2 font-medium text-foreground">
+                                {isSelected && (
+                                  <span
+                                    aria-hidden
+                                    className="absolute inset-y-0 left-0 w-1 bg-primary"
+                                  />
+                                )}
                                 {worker.display_name}
-                              </p>
-                              <p className="shrink-0 text-xs text-muted-foreground">
-                                {formatMoney(worker.default_pay_rate)}/hr
-                              </p>
-                            </div>
-                            {worker.external_worker_id && (
-                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                {worker.external_worker_id}
-                              </p>
-                            )}
-                          </div>
-                          {isSelected && (
-                            <CheckCircle2 className="size-4 shrink-0 text-primary" />
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </div>
-        )}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted-foreground">
+                                {worker.external_worker_id || '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                                {formatMoney(worker.default_pay_rate)}
+                                <span className="ml-1 text-[11px] text-muted-foreground">/hr</span>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-right">
+                                {isSelected ? (
+                                  <CheckCircle2 className="ml-auto size-4 text-primary" />
+                                ) : (
+                                  <span className="text-[11px] font-medium text-primary">
+                                    Select
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </Card>
     );
   }
 
   function renderStep2() {
     return (
-      <Card className="p-6">
-        <h2 className="text-lg font-semibold text-foreground">Select billing period</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Choose one of the recent completed billing months for{' '}
-          <span className="font-medium text-foreground">{selectedWorker?.display_name}</span>.
-          Months that already have an active invoice are hidden automatically.
-        </p>
+      <Card className="overflow-hidden p-0">
+        <PanelHeader title="Billing period" meta={selectedWorker?.display_name} />
+        <div className="space-y-3 p-3">
+          <p className="text-sm text-muted-foreground">
+            Choose a recent completed billing month. Months that already have an active invoice
+            are hidden automatically.
+          </p>
 
-        {loadingPeriods ? (
-          <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Loading billing periods...
-          </div>
-        ) : availableBillingPeriods.length === 0 ? (
-          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-            No billable months are available for this candidate in the recent three-month window.
-          </div>
-        ) : (
-          <div className="mt-5 max-w-xl space-y-2">
-            <label className="text-sm font-medium text-foreground">Billing month</label>
-            <Select
-              value={selectedBillingPeriod ?? ''}
-              onValueChange={(value) => setSelectedBillingPeriod(value || null)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select a billing month..." />
-              </SelectTrigger>
-              <SelectContent>
-                {availableRecentBillingPeriods.map((period) => (
-                  <SelectItem key={period.billing_period_id} value={period.period_label}>
-                    {formatBillingMonthLabel(period)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+          {loadingPeriods ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Loading billing periods…
+            </p>
+          ) : availableBillingPeriods.length === 0 ? (
+            <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+              No billable months are available for this candidate in the recent three-month window.
+            </div>
+          ) : (
+            <div className="max-w-sm space-y-1.5">
+              <label className="ax-label text-muted-foreground">Billing month</label>
+              <Select
+                value={selectedBillingPeriod ?? ''}
+                onValueChange={(value) => setSelectedBillingPeriod(value || null)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select a billing month…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableRecentBillingPeriods.map((period) => (
+                    <SelectItem key={period.billing_period_id} value={period.period_label}>
+                      {formatBillingMonthLabel(period)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
       </Card>
     );
   }
 
   function renderStep3() {
     return (
-      <div className="space-y-6">
-        <Card className="p-6">
-          <h2 className="text-lg font-semibold text-foreground">Invoice details</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enter your invoice number, invoice date, and any notes for Axiom finance.
-          </p>
-
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Invoice number</label>
+      <div className="space-y-3">
+        <Card className="overflow-hidden p-0">
+          <PanelHeader title="Invoice details" />
+          <div className="grid gap-3 p-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="ax-label text-muted-foreground">Invoice number</label>
               <Input
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 placeholder="Enter vendor invoice number"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Invoice date</label>
+            <div className="space-y-1.5">
+              <label className="ax-label text-muted-foreground">Invoice date</label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -1248,9 +1186,9 @@ export function VendorCreateInvoiceBuilder({
                 </PopoverContent>
               </Popover>
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium text-foreground">
-                Vendor note <span className="font-normal text-muted-foreground">(optional)</span>
+            <div className="space-y-1.5 md:col-span-2">
+              <label className="ax-label text-muted-foreground">
+                Vendor note <span className="normal-case tracking-normal text-muted-foreground/70">(optional)</span>
               </label>
               <Textarea
                 value={vendorNote}
@@ -1262,103 +1200,94 @@ export function VendorCreateInvoiceBuilder({
           </div>
         </Card>
 
-        <Card className="p-6">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Weekly billing lines</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Enter the hours worked for each week in{' '}
-                {selectedBillingPeriod ? formatBillingPeriodLabel(selectedBillingPeriod) : ''}.
-              </p>
-            </div>
-            <Badge variant="outline">
-              {billingWeeks.length} week{billingWeeks.length !== 1 ? 's' : ''}
-            </Badge>
-          </div>
+        <Card className="overflow-hidden p-0">
+          <PanelHeader
+            title="Weekly billing lines"
+            meta={
+              selectedBillingPeriod
+                ? `${formatBillingPeriodLabel(selectedBillingPeriod)} · ${billingWeeks.length} week${billingWeeks.length !== 1 ? 's' : ''}`
+                : `${billingWeeks.length} week${billingWeeks.length !== 1 ? 's' : ''}`
+            }
+          />
 
-          <div className="mt-5 space-y-3">
-            {loadingBillingWeeks && (
-              <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Loading scheduled weekly lines...
-              </div>
-            )}
-
-            {billingWeeksError && !loadingBillingWeeks && (
-              <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-                {billingWeeksError}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              {!loadingBillingWeeks &&
-                !billingWeeksError &&
-                billingWeeks.map((week) => {
+          {loadingBillingWeeks ? (
+            <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Loading scheduled weekly lines…
+            </p>
+          ) : billingWeeksError ? (
+            <p className="px-3 py-3 text-sm text-destructive">{billingWeeksError}</p>
+          ) : billingWeeks.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-muted-foreground">
+              This billing period does not have configured weekly lines yet.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr className="text-left">
+                  <th className="ax-label px-3 py-2">Week</th>
+                  <th className="ax-label px-3 py-2 w-[9rem]">Hours</th>
+                  <th className="ax-label px-3 py-2 text-right">Rate</th>
+                  <th className="ax-label px-3 py-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {billingWeeks.map((week) => {
                   const enteredHours = Number(hoursByLine[week.id] || 0);
                   const safeHours = Number.isNaN(enteredHours) ? 0 : enteredHours;
                   const weekRate = toCurrencyNumber(week.pay_rate);
                   const lineAmount = safeHours * weekRate;
-
                   return (
-                    <div key={week.id} className="rounded-xl border border-border bg-background p-3">
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                        <p className="text-sm font-medium text-foreground">
-                          {formatWorkspaceDate(week.week_start)} &mdash;{' '}
-                          {formatWorkspaceDate(week.week_end)}
-                        </p>
-
-                        <div className="grid grid-cols-3 gap-3 lg:min-w-[340px]">
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                              Hours
-                            </label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              placeholder="0"
-                              value={hoursByLine[week.id] ?? ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                                  setHoursByLine((current) => ({
-                                    ...current,
-                                    [week.id]: val,
-                                  }));
-                                }
-                              }}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                              Rate
-                            </label>
-                            <div className="rounded-md border border-input bg-muted/30 px-3 py-2 text-sm text-foreground">
-                              {formatMoney(weekRate)}
-                            </div>
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                              Amount
-                            </label>
-                            <div className="rounded-md border border-input bg-background px-3 py-2 text-sm font-medium text-foreground">
-                              {formatMoney(lineAmount)}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <tr key={week.id} className="hover:bg-muted/40">
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-foreground">
+                        {formatWorkspaceDate(week.week_start)} – {formatWorkspaceDate(week.week_end)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={hoursByLine[week.id] ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                              setHoursByLine((current) => ({
+                                ...current,
+                                [week.id]: val,
+                              }));
+                            }
+                          }}
+                          className="h-8 w-24 text-right font-mono tabular-nums"
+                          aria-label={`Hours for week starting ${week.week_start}`}
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                        {formatMoney(weekRate)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {formatMoney(lineAmount)}
+                      </td>
+                    </tr>
                   );
                 })}
-              {!loadingBillingWeeks && !billingWeeksError && billingWeeks.length === 0 && (
-                <div className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-                  This billing period does not have configured weekly lines yet.
-                </div>
-              )}
-            </div>
-          </div>
+                <tr className="border-t-2 border-border bg-muted/30 font-medium">
+                  <td className="px-3 py-2 text-foreground">Total</td>
+                  <td className="px-3 py-2 font-mono tabular-nums text-foreground">{totalHours}</td>
+                  <td className="px-3 py-2" />
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                    {formatMoney(total)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          )}
         </Card>
 
-        <Card className="p-6">
+        <Card className="overflow-hidden p-0">
+          <PanelHeader
+            title="Documents"
+            meta={documents.length > 0 ? `${documents.length} attached` : 'at least one required'}
+          />
           <UploadZone
             description="Upload your invoice PDF and any supporting documents such as timesheets. At least one document is required."
             documents={documents}
@@ -1389,185 +1318,153 @@ export function VendorCreateInvoiceBuilder({
       })
       .filter(({ safeHours }) => safeHours > 0);
 
+    const summaryCells: { label: string; value: string; step: number; mono?: boolean }[] = [
+      { label: 'Candidate', value: selectedWorker?.display_name ?? '—', step: 1 },
+      {
+        label: 'Billing period',
+        value: selectedBillingPeriod ? formatBillingPeriodLabel(selectedBillingPeriod) : '—',
+        step: 2,
+      },
+      { label: 'Invoice #', value: invoiceNumber || '—', step: 3, mono: true },
+      { label: 'Invoice date', value: formatInvoiceDateLabel(invoiceDate), step: 3, mono: true },
+    ];
+
     return (
-      <div className="space-y-6">
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Review & submit</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Double-check everything before sending to Axiom finance.
-              </p>
-            </div>
-            <Badge className="border-green-200 bg-green-100 text-green-700 dark:border-green-800 dark:bg-green-900/40 dark:text-green-300">
-              Ready to submit
-            </Badge>
-          </div>
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-            <p className="font-medium text-foreground">Submission locks this invoice.</p>
-            <p className="mt-1 text-muted-foreground">
-              Please review your invoice details carefully before submitting. Once you click
-              Confirm Submit, this invoice cannot be edited. If a correction is needed later,
-              ask Axiom to reject it so you can update and resubmit it.
-            </p>
-          </div>
-        </Card>
+      <div className="space-y-3">
+        {/* Submission lock notice — one-line */}
+        <div className="flex items-start gap-2 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            <span className="font-semibold">Submission locks this invoice.</span> Once you confirm,
+            it cannot be edited. If a correction is needed later, ask Axiom to reject it so you can
+            resubmit.
+          </p>
+        </div>
 
-        <Card className="divide-y divide-border overflow-hidden">
-          <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-4">
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Candidate</p>
-                <button
-                  type="button"
-                  onClick={() => goToStep(1)}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="mt-1 font-medium text-foreground">{selectedWorker?.display_name}</p>
-              {selectedWorker?.external_worker_id && (
-                <p className="text-xs text-muted-foreground">
-                  Worker ID: {selectedWorker.external_worker_id}
-                </p>
-              )}
-            </div>
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Billing period</p>
-                <button
-                  type="button"
-                  onClick={() => goToStep(2)}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="mt-1 font-medium text-foreground">
-                {selectedBillingPeriod ? formatBillingPeriodLabel(selectedBillingPeriod) : '—'}
-              </p>
-            </div>
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice date</p>
-                <button
-                  type="button"
-                  onClick={() => goToStep(3)}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="mt-1 font-medium text-foreground">{formatInvoiceDateLabel(invoiceDate)}</p>
-            </div>
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice number</p>
-                <button
-                  type="button"
-                  onClick={() => goToStep(3)}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="mt-1 font-medium text-foreground">{invoiceNumber || '—'}</p>
-            </div>
-          </div>
-
-          <div className="px-5 py-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Weekly hours</p>
+        {/* Summary KPI strip */}
+        <div className="flex flex-wrap items-stretch border border-border bg-card">
+          {summaryCells.map((cell) => (
+            <div
+              key={cell.label}
+              className="group flex min-w-0 flex-1 items-baseline gap-2 border-r border-border px-3 py-2 last:border-r-0"
+            >
+              <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                {cell.label}
+              </span>
+              <span
+                className={cn(
+                  'truncate text-sm font-bold text-foreground',
+                  cell.mono && 'font-mono tabular-nums',
+                )}
+                title={cell.value}
+              >
+                {cell.value}
+              </span>
               <button
                 type="button"
-                onClick={() => goToStep(3)}
-                className="text-xs font-medium text-primary hover:underline"
+                onClick={() => goToStep(cell.step)}
+                className="ml-auto text-[10px] font-medium uppercase tracking-wide text-primary hover:underline"
               >
                 Edit
               </button>
             </div>
-            <div className="mt-3 space-y-2">
-              {weekRows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No hours entered.</p>
-              ) : (
-                weekRows.map(({ week, safeHours }) => {
+          ))}
+        </div>
+
+        {/* Weekly hours — dense table */}
+        <Card className="overflow-hidden p-0">
+          <PanelHeader title="Weekly hours" meta={`${weekRows.length} line${weekRows.length !== 1 ? 's' : ''}`} />
+          {weekRows.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-muted-foreground">No hours entered.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr className="text-left">
+                  <th className="ax-label px-3 py-2">Week</th>
+                  <th className="ax-label px-3 py-2 text-right">Hours</th>
+                  <th className="ax-label px-3 py-2 text-right">Rate</th>
+                  <th className="ax-label px-3 py-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {weekRows.map(({ week, safeHours }) => {
                   const rate = toCurrencyNumber(week.pay_rate);
                   return (
-                    <div
-                      key={week.id}
-                      className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                    >
-                      <span className="text-foreground">
-                        {formatWorkspaceDate(week.week_start)} &mdash;{' '}
-                        {formatWorkspaceDate(week.week_end)}
-                      </span>
-                      <span className="flex items-center gap-4 text-muted-foreground">
-                        <span>
-                          {safeHours} hrs &times; {formatMoney(rate)}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {formatMoney(safeHours * rate)}
-                        </span>
-                      </span>
-                    </div>
+                    <tr key={week.id} className="hover:bg-muted/40">
+                      <td className="whitespace-nowrap px-3 py-2 text-foreground">
+                        {formatWorkspaceDate(week.week_start)} – {formatWorkspaceDate(week.week_end)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {safeHours}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                        {formatMoney(rate)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {formatMoney(safeHours * rate)}
+                      </td>
+                    </tr>
                   );
-                })
-              )}
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm">
-              <span className="text-muted-foreground">Total hours: {totalHours}</span>
-              <span className="text-lg font-semibold text-foreground">{formatMoney(total)}</span>
-            </div>
-          </div>
-
-          <div className="px-5 py-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Documents</p>
-              <button
-                type="button"
-                onClick={() => goToStep(3)}
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                Edit
-              </button>
-            </div>
-            {documents.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">No documents attached.</p>
-            ) : (
-              <div className="mt-2 space-y-1.5">
-                {documents.map(({ file, type }) => (
-                  <div
-                    key={getDocumentFileKey(file, type)}
-                    className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate text-foreground">{getDocumentFilePath(file)}</span>
-                    </div>
-                    <Badge variant="secondary">{formatDocumentType(type)}</Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {vendorNote.trim() && (
-            <div className="px-5 py-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Vendor note</p>
-                <button
-                  type="button"
-                  onClick={() => goToStep(3)}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Edit
-                </button>
-              </div>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{vendorNote}</p>
-            </div>
+                })}
+                <tr className="border-t-2 border-border bg-muted/30 font-medium">
+                  <td className="px-3 py-2 text-foreground">Total</td>
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                    {totalHours}
+                  </td>
+                  <td className="px-3 py-2" />
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                    {formatMoney(total)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           )}
         </Card>
+
+        {/* Documents — dense rows */}
+        <Card className="overflow-hidden p-0">
+          <PanelHeader
+            title="Documents"
+            meta={`${documents.length} attached`}
+          />
+          {documents.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-muted-foreground">No documents attached.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr className="text-left">
+                  <th className="ax-label px-3 py-2">File</th>
+                  <th className="ax-label px-3 py-2 text-right">Type</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {documents.map(({ file, type }) => (
+                  <tr key={getDocumentFileKey(file, type)} className="hover:bg-muted/40">
+                    <td
+                      className="max-w-[20rem] truncate px-3 py-2 text-foreground"
+                      title={getDocumentFilePath(file)}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
+                        {getDocumentFilePath(file)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+                      {formatDocumentType(type)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
+
+        {vendorNote.trim() && (
+          <Card className="overflow-hidden p-0">
+            <PanelHeader title="Vendor note" />
+            <p className="whitespace-pre-wrap px-3 py-2 text-sm text-foreground">{vendorNote}</p>
+          </Card>
+        )}
       </div>
     );
   }
@@ -1585,87 +1482,114 @@ export function VendorCreateInvoiceBuilder({
     if (!hasHours) missing.push('weekly hours');
     if (!hasDocuments) missing.push('documents');
 
-    return (
-      <div className="space-y-6 lg:sticky lg:top-6">
-        <Card className="p-6">
-          <p className="text-sm text-muted-foreground">Invoice total</p>
-          <p className="mt-2 text-3xl font-semibold text-foreground">{formatMoney(total)}</p>
-          {totalHours > 0 && (
-            <p className="mt-1 text-xs text-muted-foreground">{totalHours} hours across {billingWeeks.filter((w) => Number(hoursByLine[w.id] || 0) > 0).length} week(s)</p>
-          )}
+    const fields: { label: string; node: React.ReactNode }[] = [
+      {
+        label: 'Candidate',
+        node: selectedWorker?.display_name ?? (
+          <span className="text-muted-foreground">Not selected</span>
+        ),
+      },
+      {
+        label: 'Billing period',
+        node: selectedBillingPeriod ? (
+          formatBillingPeriodLabel(selectedBillingPeriod)
+        ) : (
+          <span className="text-muted-foreground">Not selected</span>
+        ),
+      },
+      {
+        label: 'Invoice #',
+        node: invoiceNumber.trim() ? (
+          <span className="font-mono">{invoiceNumber.trim()}</span>
+        ) : (
+          <span className="text-muted-foreground">Not entered</span>
+        ),
+      },
+      {
+        label: 'Invoice date',
+        node: invoiceDate ? (
+          <span className="font-mono">{formatInvoiceDateLabel(invoiceDate)}</span>
+        ) : (
+          <span className="text-muted-foreground">Not selected</span>
+        ),
+      },
+      {
+        label: 'Documents',
+        node:
+          documents.length > 0 ? (
+            `${documents.length} attached`
+          ) : (
+            <span className="text-muted-foreground">None</span>
+          ),
+      },
+    ];
 
-          <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Candidate</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {selectedWorker?.display_name ?? <span className="text-muted-foreground">Not selected</span>}
-              </p>
+    return (
+      <Card className="overflow-hidden p-0 lg:sticky lg:top-3">
+        <PanelHeader title="Summary" />
+
+        {/* Total + hours KPI strip — numbers never get their own panel */}
+        <div className="flex border-b border-border">
+          <div className="flex flex-1 items-baseline gap-2 border-r border-border px-3 py-2">
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Total
+            </span>
+            <span className="text-sm font-bold tabular-nums text-foreground">
+              {formatMoney(total)}
+            </span>
+          </div>
+          <div className="flex flex-1 items-baseline gap-2 px-3 py-2">
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Hours
+            </span>
+            <span className="text-sm font-bold tabular-nums text-foreground">{totalHours}</span>
+          </div>
+        </div>
+
+        {/* Field readout — dense divided rows */}
+        <dl className="divide-y divide-border text-sm">
+          {fields.map((field) => (
+            <div
+              key={field.label}
+              className="flex items-baseline justify-between gap-3 px-3 py-2"
+            >
+              <dt className="ax-label shrink-0 text-muted-foreground">{field.label}</dt>
+              <dd className="truncate text-right font-medium text-foreground">{field.node}</dd>
             </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Billing period</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {selectedBillingPeriod ? (
-                  formatBillingPeriodLabel(selectedBillingPeriod)
-                ) : (
-                  <span className="text-muted-foreground">Not selected</span>
-                )}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice number</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {invoiceNumber.trim() || <span className="text-muted-foreground">Not entered</span>}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice date</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {invoiceDate ? (
-                  formatInvoiceDateLabel(invoiceDate)
-                ) : (
-                  <span className="text-muted-foreground">Not selected</span>
-                )}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Documents</p>
-              <p className="mt-0.5 font-medium text-foreground">
-                {documents.length > 0 ? `${documents.length} attached` : (
-                  <span className="text-muted-foreground">None</span>
-                )}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Compliance</p>
+          ))}
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+            <dt className="ax-label shrink-0 text-muted-foreground">Compliance</dt>
+            <dd className="text-right">
               {isLoadingCompliance ? (
-                <p className="mt-0.5 font-medium text-muted-foreground">Checking...</p>
+                <span className="font-medium text-muted-foreground">Checking…</span>
               ) : complianceCanSubmitInvoice ? (
-                <p className="mt-0.5 inline-flex items-center gap-1.5 font-medium text-emerald-600">
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="size-4" />
                   Approved
-                </p>
+                </span>
               ) : (
-                <div className="mt-1 space-y-2">
-                  <p className="inline-flex items-center gap-1.5 font-medium text-destructive">
-                    <AlertTriangle className="size-4" />
-                    Blocked
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {complianceEligibilityError ||
-                      `${complianceBlockerCount} required document${complianceBlockerCount === 1 ? '' : 's'} need approval.`}
-                  </p>
-                </div>
+                <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
+                  <AlertTriangle className="size-4" />
+                  Blocked
+                </span>
               )}
-            </div>
+            </dd>
           </div>
+        </dl>
 
-          {missing.length > 0 && wizardStep === WIZARD_STEPS.length && (
-            <p className="mt-4 text-xs text-muted-foreground">
-              Still needed: {missing.join(', ')}
-            </p>
-          )}
-        </Card>
-      </div>
+        {!isLoadingCompliance && !complianceCanSubmitInvoice && (
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+            {complianceEligibilityError ||
+              `${complianceBlockerCount} required document${complianceBlockerCount === 1 ? '' : 's'} need approval.`}
+          </p>
+        )}
+
+        {missing.length > 0 && wizardStep === WIZARD_STEPS.length && (
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+            Still needed: {missing.join(', ')}
+          </p>
+        )}
+      </Card>
     );
   }
 
@@ -1678,26 +1602,13 @@ export function VendorCreateInvoiceBuilder({
   const allRequiredDone = step1Complete && step2Complete && step3Complete;
 
   return (
-    <div className="relative space-y-6">
+    <div className="relative space-y-3">
       {/* Submission Overlay */}
       {(isValidating || isSubmitting) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[2px] animate-in fade-in duration-300">
-          <div className="flex flex-col items-center gap-5 rounded-2xl border border-border/60 bg-background/95 px-10 py-8 shadow-xl animate-in fade-in zoom-in-95 duration-300">
-            <div className="relative flex size-12 items-center justify-center">
-              <span className="absolute inline-flex size-full rounded-full bg-primary/20 animate-ping" />
-              <span className="absolute inline-flex size-8 rounded-full bg-primary/30" />
-              <span className="relative inline-flex size-3 rounded-full bg-primary" />
-            </div>
-            <div className="flex flex-col items-center gap-1.5">
-              <p className="text-sm font-medium tracking-wide text-foreground">
-                Submitting invoice
-              </p>
-              <div className="flex items-center gap-1" aria-hidden>
-                <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:-0.3s]" />
-                <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:-0.15s]" />
-                <span className="size-1.5 rounded-full bg-muted-foreground/60 animate-pulse" />
-              </div>
-            </div>
+          <div className="flex items-center gap-3 border border-border bg-background px-6 py-4 shadow-xl animate-in fade-in zoom-in-95 duration-300">
+            <Loader2 className="size-5 animate-spin text-primary" />
+            <p className="text-sm font-medium text-foreground">Submitting invoice…</p>
           </div>
         </div>
       )}
@@ -1707,7 +1618,7 @@ export function VendorCreateInvoiceBuilder({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+              <div className="flex size-9 shrink-0 items-center justify-center border border-destructive/30 bg-destructive/10">
                 <AlertTriangle className="size-5 text-destructive" />
               </div>
               <DialogTitle>{errorDialog?.title}</DialogTitle>
@@ -1736,7 +1647,7 @@ export function VendorCreateInvoiceBuilder({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+              <div className="flex size-9 shrink-0 items-center justify-center border border-destructive/30 bg-destructive/10">
                 <AlertTriangle className="size-5 text-destructive" />
               </div>
               <DialogTitle>Compliance approval required</DialogTitle>
@@ -1746,12 +1657,12 @@ export function VendorCreateInvoiceBuilder({
             </DialogDescription>
           </DialogHeader>
           {complianceEligibilityError ? (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {complianceEligibilityError}
             </div>
           ) : complianceEligibility?.blockers.length ? (
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <p className="text-sm font-medium text-foreground">Required documents needing action</p>
+            <div className="border border-border bg-muted/30 p-3">
+              <p className="ax-label text-foreground">Required documents needing action</p>
               <div className="mt-3 space-y-2">
                 {complianceEligibility.blockers.slice(0, 5).map((blocker) => (
                   <div key={blocker.document_id} className="flex items-start justify-between gap-3 text-sm">
@@ -1759,7 +1670,9 @@ export function VendorCreateInvoiceBuilder({
                       <p className="font-medium text-foreground">{blocker.label}</p>
                       <p className="text-xs text-muted-foreground">{blocker.reason}</p>
                     </div>
-                    <Badge variant="outline">{blocker.status.replaceAll('_', ' ')}</Badge>
+                    <span className="inline-flex shrink-0 items-center border border-border bg-background px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {blocker.status.replaceAll('_', ' ')}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1786,7 +1699,7 @@ export function VendorCreateInvoiceBuilder({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+              <div className="flex size-9 shrink-0 items-center justify-center border border-amber-300 bg-amber-100 dark:border-amber-900/60 dark:bg-amber-900/40">
                 <AlertTriangle className="size-5 text-amber-700 dark:text-amber-300" />
               </div>
               <DialogTitle>Confirm Invoice Submission</DialogTitle>
@@ -1814,7 +1727,7 @@ export function VendorCreateInvoiceBuilder({
               {isValidating || isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" />
-                  Submitting...
+                  Submitting…
                 </>
               ) : (
                 'Confirm Submit'
@@ -1824,15 +1737,6 @@ export function VendorCreateInvoiceBuilder({
         </DialogContent>
       </Dialog>
 
-      {/* Header */}
-      <section>
-        <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">Vendor Submission</p>
-        <h1 className="mt-2 text-3xl font-semibold text-foreground">Create invoice</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Follow the steps below to submit your invoice to Axiom.
-        </p>
-      </section>
-
       {/* Wizard progress */}
       <WizardStepper
         currentStep={wizardStep}
@@ -1840,9 +1744,9 @@ export function VendorCreateInvoiceBuilder({
         onStepClick={goToStep}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
+      <div className="grid items-start gap-3 xl:grid-cols-[1.4fr_0.6fr]">
         {/* Main wizard panel */}
-        <div className="space-y-6">
+        <div className="space-y-3">
           {wizardStep === 1 && renderStep1()}
           {wizardStep === 2 && renderStep2()}
           {wizardStep === 3 && renderStep3()}
@@ -1852,6 +1756,7 @@ export function VendorCreateInvoiceBuilder({
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Button
               variant="outline"
+              size="sm"
               onClick={goBack}
               disabled={wizardStep === 1 || isSubmitting || isValidating}
             >
@@ -1861,13 +1766,14 @@ export function VendorCreateInvoiceBuilder({
 
             {isLastStep ? (
               <Button
+                size="sm"
                 onClick={() => void handleOpenSubmitConfirm()}
                 disabled={isSubmitting || isValidating || isLoadingCompliance || !allRequiredDone}
               >
                 {isValidating || isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 size-4 animate-spin" />
-                    Submitting...
+                    Submitting…
                   </>
                 ) : complianceBlocksInvoice || complianceEligibilityError ? (
                   <>
@@ -1883,6 +1789,7 @@ export function VendorCreateInvoiceBuilder({
               </Button>
             ) : (
               <Button
+                size="sm"
                 onClick={
                   wizardStep === 1 && !isLoadingCompliance && !complianceCanSubmitInvoice
                     ? () => router.push('/vendor/compliance-documents')

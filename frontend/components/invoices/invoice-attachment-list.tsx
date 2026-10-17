@@ -73,9 +73,16 @@ interface InvoiceAttachmentListProps {
   files: InvoiceFileItem[];
   /** API base path — use '/api/vendor/invoices' for vendor context, '/api/axiom/vendor-invoices' for Axiom. */
   basePath: string;
+  /** Render the built-in "Attachments (N)" heading + top margin. Off when the parent supplies its own header. */
+  showHeading?: boolean;
 }
 
-export function InvoiceAttachmentList({ invoiceId, files, basePath }: InvoiceAttachmentListProps) {
+export function InvoiceAttachmentList({
+  invoiceId,
+  files,
+  basePath,
+  showHeading = true,
+}: InvoiceAttachmentListProps) {
   const [preview, setPreview] = useState<InvoiceFileItem | null>(null);
 
   if (files.length === 0) return null;
@@ -87,12 +94,16 @@ export function InvoiceAttachmentList({ invoiceId, files, basePath }: InvoiceAtt
 
   return (
     <>
-      <div className="mt-6">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Paperclip className="h-4 w-4" />
-          <span>Attachments ({files.length})</span>
-        </div>
-        <div className="mt-3 divide-y divide-border rounded-lg border border-border">
+      <div className={showHeading ? 'mt-6' : ''}>
+        {showHeading && (
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Paperclip className="h-4 w-4" />
+            <span>Attachments ({files.length})</span>
+          </div>
+        )}
+        <div
+          className={`${showHeading ? 'mt-3 ' : ''}divide-y divide-border rounded-lg border border-border`}
+        >
           {files.map((file) => {
             const kind = getFileKind(file);
             const href = `${basePath}/${encodeURIComponent(invoiceId)}/attachments/${encodeURIComponent(file.file_id)}`;
@@ -100,7 +111,7 @@ export function InvoiceAttachmentList({ invoiceId, files, basePath }: InvoiceAtt
             const canPreview = kind === 'pdf' || kind === 'image';
 
             return (
-              <div key={file.file_id} className="flex items-center gap-4 px-4 py-3">
+              <div key={file.file_id} className="flex items-center gap-3 px-3 py-2.5">
                 <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBg(kind)}`}>
                   <FileIcon kind={kind} />
                 </div>

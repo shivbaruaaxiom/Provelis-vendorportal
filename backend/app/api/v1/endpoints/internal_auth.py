@@ -16,6 +16,7 @@ from app.api.dependencies import (
     get_vendor_management_service,
 )
 from app.core.config import Settings, get_settings
+from app.core.http_security import get_client_ip
 from app.core.security import (
     JWTError,
     create_access_token,
@@ -317,6 +318,7 @@ def get_authenticated_me(
         payload = resolve_authenticated_token(
             token,
             auth_session_service=auth_session_service,
+            db=db,
         )
     except (JWTError, AuthSessionError) as exc:
         raise HTTPException(
@@ -664,7 +666,9 @@ def _build_rate_limit_targets(
     blocked_message: str,
 ) -> list[AuthRateLimitTarget]:
     normalized_email = email.strip().lower()
-    client_ip = _get_client_ip(request)
+    client_ip = get_client_ip(
+        request, trusted_proxy_count=settings.trusted_proxy_count
+    )
     window = timedelta(minutes=settings.auth_rate_limit_window_minutes)
     block_duration = timedelta(minutes=settings.auth_rate_limit_block_minutes)
 
@@ -696,12 +700,3 @@ def _build_rate_limit_targets(
         )
 
     return targets
-
-
-def _get_client_ip(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    if forwarded_for:
-        first_hop = forwarded_for.split(",")[0].strip()
-        if first_hop:
-            return first_hop
-    return request.client.host if request.client else ""

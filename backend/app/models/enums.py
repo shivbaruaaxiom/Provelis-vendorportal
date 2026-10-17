@@ -70,6 +70,17 @@ class VendorTermsSource(str, Enum):
     AGREEMENT = "AGREEMENT"
     SOW = "SOW"
     QB_MIRROR = "QB_MIRROR"
+
+
+class VendorChangeRequestType(str, Enum):
+    BILL_TO_ADDRESS = "BILL_TO_ADDRESS"
+
+
+class VendorChangeRequestStatus(str, Enum):
+    PENDING_REVIEW = "PENDING_REVIEW"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    CANCELLED = "CANCELLED"
     MIGRATION = "MIGRATION"
     OVERRIDE = "OVERRIDE"
 

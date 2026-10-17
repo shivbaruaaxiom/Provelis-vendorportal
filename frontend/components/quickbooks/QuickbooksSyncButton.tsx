@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
@@ -51,7 +52,7 @@ export function QuickbooksSyncButton({
       const url = fullSync
         ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}full_sync=true`
         : endpoint;
-      const response = await fetch(url, {
+      const response = await fetch(withBasePath(url), {
         method: 'POST',
         headers: {
           Accept: 'application/json',

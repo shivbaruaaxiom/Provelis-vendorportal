@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dialog,
@@ -78,7 +79,7 @@ export function SessionExpiredProvider({ children }: { children: React.ReactNode
     } catch {
       // Continue with the redirect even if logout cleanup fails.
     } finally {
-      window.location.assign(`/auth/login?reason=${SESSION_EXPIRED_REASON}`);
+      window.location.assign(withBasePath(`/auth/login?reason=${SESSION_EXPIRED_REASON}`));
     }
   };
 

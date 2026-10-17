@@ -26,10 +26,50 @@ class Settings(BaseSettings):
     azure_db_user: str = Field(default="", alias="AZURE_DB_USER")
     azure_db_password: str = Field(default="", alias="AZURE_DB_PASSWORD")
     azure_db_sslmode: str = Field(default="require", alias="AZURE_DB_SSLMODE")
+    # Postgres schema the app's tables live in. Default "public" = unchanged
+    # behavior on the current DB. For the nexus-core migration set DB_SCHEMA=vendor_portal,
+    # which makes the engine connect with search_path=vendor_portal,public.
+    db_schema: str = Field(default="public", alias="DB_SCHEMA")
+    # Shared secret for ACA → FastAPI internal/system calls (the signed-agreement
+    # compliance handoff). Must match ACA_SYSTEM_KEY in the frontend env. Empty
+    # disables the internal endpoint (all calls 401), so it is fail-closed.
+    aca_system_key: str = Field(default="", alias="ACA_SYSTEM_KEY")
     backend_cors_origins: list[str] = Field(
         default=["http://localhost:3000", "http://127.0.0.1:3000"],
         alias="BACKEND_CORS_ORIGINS",
     )
+    # --- HTTP hardening / DoS controls -----------------------------------
+    # Global per-client rate limit applied to every HTTP route (on top of the
+    # stricter DB-backed auth throttles). Fixed-window "<count>/<seconds>".
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+    rate_limit_max_requests: int = Field(default=300, alias="RATE_LIMIT_MAX_REQUESTS")
+    rate_limit_window_seconds: int = Field(default=60, alias="RATE_LIMIT_WINDOW_SECONDS")
+    # Max accepted request body size (bytes). Requests advertising a larger
+    # Content-Length are rejected with 413 before the body is read, bounding
+    # memory-exhaustion DoS from large/multipart uploads. Default 25 MiB.
+    max_request_body_bytes: int = Field(
+        default=26_214_400,
+        alias="MAX_REQUEST_BODY_BYTES",
+    )
+    # Number of trusted reverse-proxy hops in front of the app. When > 0 the
+    # real client IP is read from X-Forwarded-For (right-to-left, skipping this
+    # many trusted hops); when 0, XFF is ignored and request.client.host is used
+    # so a client cannot spoof its IP to evade per-IP throttling.
+    trusted_proxy_count: int = Field(default=0, alias="TRUSTED_PROXY_COUNT")
+    security_headers_enabled: bool = Field(
+        default=True,
+        alias="SECURITY_HEADERS_ENABLED",
+    )
+    # --- WebSocket limits ------------------------------------------------
+    ws_max_connections_per_user: int = Field(
+        default=5,
+        alias="WS_MAX_CONNECTIONS_PER_USER",
+    )
+    ws_receive_timeout_seconds: int = Field(
+        default=300,
+        alias="WS_RECEIVE_TIMEOUT_SECONDS",
+    )
+    ws_max_message_bytes: int = Field(default=4096, alias="WS_MAX_MESSAGE_BYTES")
     jwt_secret_key: str = Field(
         default="change-me-in-production",
         alias="JWT_SECRET_KEY",
@@ -39,6 +79,29 @@ class Settings(BaseSettings):
         default=60,
         alias="JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
     )
+    # --- Clerk (shared SSO instance) -------------------------------------
+    # Master switch for the Clerk auth path. While false the backend behaves
+    # exactly as before (legacy HS256 only). Nothing below is consumed until
+    # the dual-verify seam is wired in a later step.
+    clerk_enabled: bool = Field(default=False, alias="CLERK_ENABLED")
+    clerk_secret_key: str = Field(default="", alias="CLERK_SECRET_KEY")
+    clerk_publishable_key: str = Field(
+        default="",
+        alias="NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+    )
+    # Issuer of Clerk session JWTs (e.g. https://clerk.<domain>). JWKS is read
+    # from "{issuer}/.well-known/jwks.json" unless an explicit URL is given.
+    clerk_issuer: str = Field(default="", alias="CLERK_ISSUER")
+    clerk_jwks_url: str = Field(default="", alias="CLERK_JWKS_URL")
+    # Allowed "azp" (authorized party) values on Clerk tokens — the frontend
+    # origins permitted to use this instance.
+    clerk_authorized_parties: list[str] = Field(
+        default=[],
+        alias="CLERK_AUTHORIZED_PARTIES",
+    )
+    # Pilot allowlist: only these emails route through Clerk during rollout.
+    # Empty => no one is forced onto Clerk yet (legacy auth for everybody).
+    clerk_pilot_emails: list[str] = Field(default=[], alias="CLERK_PILOT_EMAILS")
     auth_rate_limit_window_minutes: int = Field(
         default=15,
         alias="AUTH_RATE_LIMIT_WINDOW_MINUTES",
@@ -139,10 +202,14 @@ class Settings(BaseSettings):
         default="the communicated go-live date",
         alias="VENDOR_PORTAL_INVOICE_CUTOVER_DATE",
     )
-    email_delivery_provider: Literal["logging", "graph"] = Field(
+    email_delivery_provider: Literal["logging", "graph", "resend"] = Field(
         default="logging",
         alias="EMAIL_DELIVERY_PROVIDER",
     )
+    # Resend API key — required when EMAIL_DELIVERY_PROVIDER=resend. The frontend
+    # (ACA e-signature emails) already uses Resend; this lets the backend's
+    # onboarding-invite and password-reset OTP emails send through it too.
+    resend_api_key: str = Field(default="", alias="RESEND_API_KEY")
     azure_tenant_id: str = Field(default="", alias="AZURE_TENANT_ID")
     azure_client_id: str = Field(default="", alias="AZURE_CLIENT_ID")
     azure_client_secret: str = Field(default="", alias="AZURE_CLIENT_SECRET")
@@ -211,6 +278,10 @@ class Settings(BaseSettings):
         default="vendor-compliance-documents",
         alias="AZURE_STORAGE_CONTAINER_COMPLIANCE_DOCUMENTS",
     )
+    azure_storage_container_sourcing_resumes: str = Field(
+        default="sourcing-resumes",
+        alias="AZURE_STORAGE_CONTAINER_SOURCING_RESUMES",
+    )
     qb_hourly_sync_enabled: bool = Field(
         default=True,
         alias="QB_HOURLY_SYNC_ENABLED",
@@ -235,6 +306,62 @@ class Settings(BaseSettings):
         default=5,
         alias="TICKET_AUTO_CLOSE_MINUTE",
     )
+    compliance_expiry_alert_enabled: bool = Field(
+        default=True,
+        alias="COMPLIANCE_EXPIRY_ALERT_ENABLED",
+    )
+    compliance_expiry_alert_hour: int = Field(
+        default=7,
+        alias="COMPLIANCE_EXPIRY_ALERT_HOUR",
+    )
+    compliance_expiry_alert_minute: int = Field(
+        default=0,
+        alias="COMPLIANCE_EXPIRY_ALERT_MINUTE",
+    )
+    compliance_expiry_alert_thresholds_days: list[int] = Field(
+        default=[30, 14, 7, 1],
+        alias="COMPLIANCE_EXPIRY_ALERT_THRESHOLDS_DAYS",
+    )
+
+    # --- JobDiva (candidate sourcing) ------------------------------------
+    # Shared base URL plus per-region credentials. Each region (USA / INDIA)
+    # authenticates independently; the region is captured on every synced row
+    # so jobs are clearly attributable to their source environment. Credential
+    # resolution lives in app/services/jobdiva/regions.py.
+    job_diva_base: str = Field(default="", alias="JOB_DIVA_BASE")
+    job_diva_client_id_usa: str = Field(default="", alias="JOB_DIVA_CLIENT_ID_USA")
+    job_diva_username_usa: str = Field(default="", alias="JOB_DIVA_USERNAME_USA")
+    job_diva_password_usa: str = Field(default="", alias="JOB_DIVA_PASSWORD_USA")
+    job_diva_client_id_india: str = Field(default="", alias="JOB_DIVA_CLIENT_ID_INDIA")
+    job_diva_username_india: str = Field(default="", alias="JOB_DIVA_USERNAME_INDIA")
+    job_diva_password_india: str = Field(default="", alias="JOB_DIVA_PASSWORD_INDIA")
+
+    # --- Sourcing inbound (vendor reply ingestion via MS Graph) ----------
+    # Reuses the AZURE_* Graph app credentials (needs Mail.Read on the app).
+    # The mailbox we read replies from — defaults to the outreach from-address.
+    sourcing_inbound_enabled: bool = Field(
+        default=False, alias="SOURCING_INBOUND_ENABLED"
+    )
+    sourcing_reply_inbox_upn: str = Field(default="", alias="SOURCING_REPLY_INBOX_UPN")
+    sourcing_inbound_lookback_hours: int = Field(
+        default=72, alias="SOURCING_INBOUND_LOOKBACK_HOURS"
+    )
+    sourcing_inbound_poll_interval_seconds: int = Field(
+        default=180, alias="SOURCING_INBOUND_POLL_INTERVAL_SECONDS"
+    )
+    # Default look-back (days) for the on-demand activities sync button. Kept
+    # small so the button does an incremental refresh, not a full backfill.
+    sourcing_activities_sync_lookback_days: int = Field(
+        default=14, alias="SOURCING_ACTIVITIES_SYNC_LOOKBACK_DAYS"
+    )
+
+    @property
+    def resolved_sourcing_reply_inbox_upn(self) -> str:
+        """Mailbox to read vendor replies from; falls back to the send address."""
+        return (
+            self.sourcing_reply_inbox_upn.strip()
+            or self.password_reset_email_from_address.strip()
+        )
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -264,6 +391,54 @@ class Settings(BaseSettings):
                 return parsed
 
         return [item.strip() for item in text_value.split(",") if item.strip()]
+
+    @field_validator(
+        "clerk_authorized_parties",
+        "clerk_pilot_emails",
+        mode="before",
+    )
+    @classmethod
+    def parse_clerk_string_lists(cls, value: object) -> object:
+        if value is None or isinstance(value, list):
+            return value
+        if not isinstance(value, str):
+            return value
+
+        text_value = value.strip()
+        if not text_value:
+            return []
+
+        if text_value.startswith("["):
+            try:
+                parsed = json.loads(text_value)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+
+        return [item.strip() for item in text_value.split(",") if item.strip()]
+
+    @field_validator("compliance_expiry_alert_thresholds_days", mode="before")
+    @classmethod
+    def parse_compliance_expiry_alert_thresholds(cls, value: object) -> object:
+        if value is None or isinstance(value, list):
+            return value
+        if not isinstance(value, str):
+            return value
+
+        text_value = value.strip()
+        if not text_value:
+            return []
+
+        if text_value.startswith("["):
+            try:
+                parsed = json.loads(text_value)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                return parsed
+
+        return [int(item.strip()) for item in text_value.split(",") if item.strip()]
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
@@ -306,6 +481,12 @@ class Settings(BaseSettings):
                     "AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, and EMAIL_SENDER_ADDRESS."
                 )
 
+        if self.email_delivery_provider == "resend":
+            if not self.resend_api_key.strip():
+                raise ValueError(
+                    "EMAIL_DELIVERY_PROVIDER=resend requires RESEND_API_KEY."
+                )
+
         return self
 
     @model_validator(mode="after")
@@ -331,6 +512,20 @@ class Settings(BaseSettings):
             raise ValueError("TICKET_AUTO_CLOSE_HOUR must be between 0 and 23.")
         if not 0 <= self.ticket_auto_close_minute <= 59:
             raise ValueError("TICKET_AUTO_CLOSE_MINUTE must be between 0 and 59.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_compliance_expiry_alert_settings(self) -> "Settings":
+        if not 0 <= self.compliance_expiry_alert_hour <= 23:
+            raise ValueError("COMPLIANCE_EXPIRY_ALERT_HOUR must be between 0 and 23.")
+        if not 0 <= self.compliance_expiry_alert_minute <= 59:
+            raise ValueError("COMPLIANCE_EXPIRY_ALERT_MINUTE must be between 0 and 59.")
+        thresholds = [int(value) for value in self.compliance_expiry_alert_thresholds_days]
+        if any(value < 0 for value in thresholds):
+            raise ValueError("COMPLIANCE_EXPIRY_ALERT_THRESHOLDS_DAYS must not be negative.")
+        # Keep unique thresholds sorted descending so the alert job evaluates the
+        # widest window first and narrows toward the expiry date.
+        self.compliance_expiry_alert_thresholds_days = sorted(set(thresholds), reverse=True)
         return self
 
     @model_validator(mode="after")
@@ -360,6 +555,24 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_SESSION_CLEANUP_MINUTE must be between 0 and 59.")
         return self
 
+    @model_validator(mode="after")
+    def validate_http_hardening_settings(self) -> "Settings":
+        if self.rate_limit_max_requests <= 0:
+            raise ValueError("RATE_LIMIT_MAX_REQUESTS must be greater than 0.")
+        if self.rate_limit_window_seconds <= 0:
+            raise ValueError("RATE_LIMIT_WINDOW_SECONDS must be greater than 0.")
+        if self.max_request_body_bytes <= 0:
+            raise ValueError("MAX_REQUEST_BODY_BYTES must be greater than 0.")
+        if self.trusted_proxy_count < 0:
+            raise ValueError("TRUSTED_PROXY_COUNT must not be negative.")
+        if self.ws_max_connections_per_user <= 0:
+            raise ValueError("WS_MAX_CONNECTIONS_PER_USER must be greater than 0.")
+        if self.ws_receive_timeout_seconds <= 0:
+            raise ValueError("WS_RECEIVE_TIMEOUT_SECONDS must be greater than 0.")
+        if self.ws_max_message_bytes <= 0:
+            raise ValueError("WS_MAX_MESSAGE_BYTES must be greater than 0.")
+        return self
+
     @property
     def resolved_database_url(self) -> str:
         direct_url = self.database_url.strip()
@@ -384,6 +597,25 @@ class Settings(BaseSettings):
             )
 
         return "sqlite:///./vendor_portal.db"
+
+    @property
+    def resolved_clerk_jwks_url(self) -> str:
+        explicit = self.clerk_jwks_url.strip()
+        if explicit:
+            return explicit
+        issuer = self.clerk_issuer.strip().rstrip("/")
+        if issuer:
+            return f"{issuer}/.well-known/jwks.json"
+        return ""
+
+    @property
+    def clerk_pilot_email_set(self) -> set[str]:
+        return {email.strip().lower() for email in self.clerk_pilot_emails if email.strip()}
+
+    def is_clerk_pilot_email(self, email: str | None) -> bool:
+        if not email:
+            return False
+        return email.strip().lower() in self.clerk_pilot_email_set
 
     @property
     def parsed_qb_token_encryption_keys(self) -> list[str]:

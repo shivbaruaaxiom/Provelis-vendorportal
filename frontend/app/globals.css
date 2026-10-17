@@ -4,50 +4,53 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light mode — Axiom Global Technologies brand palette */
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.15 0 0);
+  /* Light mode — Provelis: NEUTRAL surfaces (white / grey / near-black) with the
+   * brand purple reserved strictly as the accent. Matches the candidate-portal
+   * palette (#F7F7F8 background, #FFFFFF cards, #E5E5E7 borders, #6B6B70 muted
+   * text, #1A1A1A foreground). Accent purple stays hue 327. */
+  --background: oklch(0.969 0 0);
+  --foreground: oklch(0.18 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0 0);
+  --card-foreground: oklch(0.18 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0 0);
-  --primary: oklch(0.38 0.18 325);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.02 325);
-  --secondary-foreground: oklch(0.30 0.12 325);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.45 0.02 325);
-  --accent: oklch(0.955 0.02 325);
-  --accent-foreground: oklch(0.30 0.12 325);
-  --destructive: oklch(0.62 0.2 25);
-  --destructive-foreground: oklch(0.95 0 0);
-  --border: oklch(0.912 0.01 325);
-  --input: oklch(0.94 0.01 325);
-  --ring: oklch(0.45 0.18 325);
-  --chart-1: oklch(0.38 0.18 325);
-  --chart-2: oklch(0.55 0.18 142);
-  --chart-3: oklch(0.6 0.15 350);
-  --chart-4: oklch(0.65 0.15 40);
-  --chart-5: oklch(0.55 0.2 25);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.97 0.01 325);
-  --sidebar-foreground: oklch(0.15 0 0);
-  --sidebar-primary: oklch(0.38 0.18 325);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.955 0.02 325);
-  --sidebar-accent-foreground: oklch(0.15 0 0);
-  --sidebar-border: oklch(0.912 0.01 325);
-  --sidebar-ring: oklch(0.45 0.18 325);
+  --popover-foreground: oklch(0.18 0 0);
+  --primary: oklch(0.48 0.17 327);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.3 0 0);
+  --muted: oklch(0.967 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.3 0 0);
+  --destructive: oklch(0.62 0.22 22);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.93 0 0);
+  --ring: oklch(0.48 0.17 327);
+  --chart-1: oklch(0.48 0.17 327);
+  --chart-2: oklch(0.60 0.16 150);
+  --chart-3: oklch(0.68 0.16 55);
+  --chart-4: oklch(0.84 0.16 100);
+  --chart-5: oklch(0.60 0.13 200);
+  --radius: 0.125rem;
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.18 0 0);
+  --sidebar-primary: oklch(0.48 0.17 327);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.96 0 0);
+  --sidebar-accent-foreground: oklch(0.18 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.48 0.17 327);
 
-  /* Status colors for light mode */
-  --status-success: oklch(0.5 0.15 142);
-  --status-success-fg: oklch(0.95 0 0);
-  --status-warning: oklch(0.65 0.15 76);
-  --status-warning-fg: oklch(0.15 0 0);
-  --status-error: oklch(0.62 0.2 25);
-  --status-error-fg: oklch(0.95 0 0);
-  --status-pending: oklch(0.45 0.15 325);
-  --status-pending-fg: oklch(0.95 0 0);
+  /* Status colors for light mode (success green / warning amber / error red / pending purple) */
+  --status-success: oklch(0.58 0.15 150);
+  --status-success-fg: oklch(0.99 0 0);
+  --status-warning: oklch(0.75 0.15 80);
+  --status-warning-fg: oklch(0.18 0 0);
+  --status-error: oklch(0.62 0.22 22);
+  --status-error-fg: oklch(0.99 0 0);
+  --status-pending: oklch(0.48 0.17 327);
+  --status-pending-fg: oklch(0.99 0 0);
 }
 
 .dark {
@@ -60,54 +63,55 @@
    *   0.20  card        — clearly elevated content
    *   0.23  popover     — highest, floating
    */
-  --background: oklch(0.13 0.012 320);
-  --foreground: oklch(0.965 0 0);
-  --card: oklch(0.20 0.018 320);
-  --card-foreground: oklch(0.965 0 0);
-  --popover: oklch(0.23 0.02 320);
-  --popover-foreground: oklch(0.965 0 0);
-  --primary: oklch(0.62 0.18 325);
+  --background: oklch(0.15 0.018 327);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.20 0.022 327);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.23 0.025 327);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.62 0.17 327);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.235 0.025 325);
-  --secondary-foreground: oklch(0.92 0.015 325);
-  --muted: oklch(0.17 0.015 320);
-  --muted-foreground: oklch(0.68 0.012 320);
-  --accent: oklch(0.24 0.025 325);
-  --accent-foreground: oklch(0.94 0.015 325);
-  --destructive: oklch(0.62 0.21 25);
+  --secondary: oklch(0.25 0.035 327);
+  --secondary-foreground: oklch(0.92 0.02 327);
+  --muted: oklch(0.19 0.018 327);
+  --muted-foreground: oklch(0.68 0.018 327);
+  --accent: oklch(0.27 0.045 327);
+  --accent-foreground: oklch(0.93 0.025 327);
+  --destructive: oklch(0.62 0.22 22);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.30 0.022 320);
-  --input: oklch(0.22 0.018 320);
-  --ring: oklch(0.62 0.18 325);
-  --chart-1: oklch(0.62 0.18 325);
-  --chart-2: oklch(0.65 0.16 142);
-  --chart-3: oklch(0.66 0.14 350);
-  --chart-4: oklch(0.72 0.14 40);
-  --chart-5: oklch(0.62 0.20 25);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.10 0.015 320);
+  --border: oklch(0.30 0.022 327);
+  --input: oklch(0.23 0.022 327);
+  --ring: oklch(0.62 0.17 327);
+  --chart-1: oklch(0.64 0.18 327);
+  --chart-2: oklch(0.66 0.16 150);
+  --chart-3: oklch(0.70 0.15 55);
+  --chart-4: oklch(0.84 0.16 100);
+  --chart-5: oklch(0.66 0.13 200);
+  --radius: 0.125rem;
+  --sidebar: oklch(0.12 0.018 327);
   --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-primary: oklch(0.62 0.18 325);
+  --sidebar-primary: oklch(0.62 0.17 327);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.175 0.022 325);
-  --sidebar-accent-foreground: oklch(0.94 0.015 325);
-  --sidebar-border: oklch(0.205 0.018 320);
-  --sidebar-ring: oklch(0.62 0.18 325);
+  --sidebar-accent: oklch(0.20 0.026 327);
+  --sidebar-accent-foreground: oklch(0.94 0.02 327);
+  --sidebar-border: oklch(0.23 0.022 327);
+  --sidebar-ring: oklch(0.62 0.17 327);
 
   /* Status colors for dark mode */
-  --status-success: oklch(0.70 0.15 142);
+  --status-success: oklch(0.70 0.15 150);
   --status-success-fg: oklch(0.99 0 0);
-  --status-warning: oklch(0.78 0.15 76);
+  --status-warning: oklch(0.80 0.15 80);
   --status-warning-fg: oklch(0.15 0 0);
-  --status-error: oklch(0.62 0.21 25);
+  --status-error: oklch(0.64 0.22 22);
   --status-error-fg: oklch(0.99 0 0);
-  --status-pending: oklch(0.66 0.15 325);
+  --status-pending: oklch(0.66 0.17 327);
   --status-pending-fg: oklch(0.99 0 0);
 }
 
 @theme inline {
-  --font-sans: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
-  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --font-sans: var(--font-jetbrains), "SFMono-Regular", Consolas, monospace;
+  --font-mono: var(--font-jetbrains), "SFMono-Regular", Consolas, monospace;
+  --font-display: var(--font-archivo-black), system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -132,10 +136,17 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Squared corners (Shiv): a crisp ~2px across the whole scale, so every boxy
+   * element — cards, modals, inputs, buttons, tiles — reads enterprise rather
+   * than bubbly, no matter which rounded-* utility a component happens to use.
+   * Functional circles (avatars, spinners, icon buttons) use rounded-full and
+   * are intentionally left untouched. */
+  --radius-sm: 0.125rem;
+  --radius-md: 0.125rem;
+  --radius-lg: 0.125rem;
+  --radius-xl: 0.125rem;
+  --radius-2xl: 0.25rem;
+  --radius-3xl: 0.25rem;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -167,18 +178,18 @@
   }
 
   /* Dark mode — subtle ambient gradient adds depth so the page never feels flat.
-   * Two faint radial pools (brand pink top-left, cool indigo bottom-right) bleed
-   * into the background canvas, fixed so the texture stays during scroll. */
+   * Two faint radial pools (brand blue top-left, purple bottom-right) bleed into
+   * the background canvas, fixed so the texture stays during scroll. */
   .dark body {
     background-image:
       radial-gradient(
         ellipse 80% 55% at 15% -10%,
-        oklch(0.32 0.10 325 / 0.18),
+        oklch(0.34 0.13 327 / 0.18),
         transparent 65%
       ),
       radial-gradient(
         ellipse 70% 50% at 100% 100%,
-        oklch(0.28 0.08 270 / 0.14),
+        oklch(0.32 0.11 310 / 0.16),
         transparent 65%
       );
     background-attachment: fixed;
@@ -229,5 +240,117 @@
 
   .input-focus {
     @apply focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background;
+  }
+
+  /* Provelis design primitives ------------------------------------------------ */
+
+  /* Heavy display heading (Archivo Black — single 400 weight, drawn black),
+   * tight tracking — for page/section titles. */
+  .ax-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
+  /* Mono uppercase "eyebrow" label — the small tracked tags above headings. */
+  .ax-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Subtle technical grid background (Provelis hero/section texture). */
+  .ax-grid {
+    background-image:
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  /* Auto-advance progress bar for the rotating feature ticker. The width is
+   * driven by a CSS animation so it stays smooth and off the React render path;
+   * --ax-ticker-duration is set inline per active step. */
+  .ax-ticker-progress {
+    animation: ax-ticker-fill var(--ax-ticker-duration, 4500ms) linear forwards;
+  }
+
+  /* One-shot ring that expands and fades behind the ticker icon each time the
+   * active capability changes — a brief pulse, not a looping ping. */
+  .ax-ring-pop {
+    animation: ax-ring-pop 750ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Gentle continuous bob for the Provelis-style line-art "figure" — makes the
+   * geometric badge feel like it floats above the card. */
+  .ax-float {
+    animation: ax-float 3.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ax-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ax-ticker-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ax-collapsible-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+  }
+}
+
+@keyframes ax-collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+@keyframes ax-ring-pop {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* No auto-advance, fill, pulse, or float when reduced motion is preferred. */
+@media (prefers-reduced-motion: reduce) {
+  .ax-ticker-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+
+  .ax-ring-pop {
+    animation: none;
+    opacity: 0;
+  }
+
+  .ax-float {
+    animation: none;
   }
 }

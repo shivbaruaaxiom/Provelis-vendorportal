@@ -68,6 +68,14 @@ class Vendor(TimestampMixin, Base):
         nullable=True,
     )
     payment_terms_text: Mapped[str | None] = mapped_column(String, nullable=True)
+    qb_bill_addr_line1: Mapped[str | None] = mapped_column(String, nullable=True)
+    qb_bill_addr_line2: Mapped[str | None] = mapped_column(String, nullable=True)
+    qb_bill_addr_city: Mapped[str | None] = mapped_column(String, nullable=True)
+    qb_bill_addr_country_sub_division_code: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )
+    qb_bill_addr_postal_code: Mapped[str | None] = mapped_column(String, nullable=True)
+    qb_bill_addr_country: Mapped[str | None] = mapped_column(String, nullable=True)
 
     users: Mapped[list["VendorUser"]] = relationship(back_populates="vendor")
     invites: Mapped[list["VendorUserInvite"]] = relationship(back_populates="vendor")
@@ -82,6 +90,11 @@ class Vendor(TimestampMixin, Base):
     terms: Mapped[list["VendorTerms"]] = relationship(
         back_populates="vendor",
         order_by="VendorTerms.effective_from.desc()",
+        cascade="all, delete-orphan",
+    )
+    change_requests: Mapped[list["VendorChangeRequest"]] = relationship(
+        back_populates="vendor",
+        order_by="VendorChangeRequest.requested_at.desc()",
         cascade="all, delete-orphan",
     )
     compliance_documents: Mapped[list["VendorComplianceDocument"]] = relationship(

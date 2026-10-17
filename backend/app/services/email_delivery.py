@@ -21,6 +21,13 @@ class EmailDeliveryResult:
 
 
 @dataclass(slots=True)
+class EmailAttachment:
+    file_name: str
+    content_type: str
+    content_base64: str
+
+
+@dataclass(slots=True)
 class OutboundEmailMessage:
     recipient_email: str
     recipient_name: str
@@ -29,6 +36,7 @@ class OutboundEmailMessage:
     text_body: str
     from_address: str
     from_name: str
+    attachments: list["EmailAttachment"] | None = None
 
 
 @dataclass(slots=True)
@@ -71,6 +79,18 @@ class VendorTicketStatusEmailMessage:
     ticket_number: str
     ticket_subject: str
     notification_kind: str
+    from_address: str
+    from_name: str
+
+
+@dataclass(slots=True)
+class ComplianceExpiryEmailMessage:
+    recipient_email: str
+    recipient_name: str
+    document_label: str
+    days_until_expiry: int
+    expires_on: str
+    notification_kind: str  # "EXPIRING" or "EXPIRED"
     from_address: str
     from_name: str
 
@@ -120,23 +140,32 @@ class MicrosoftGraphEmailDeliveryClient(EmailDeliveryClient):
         access_token = self._get_access_token()
         sender_user = quote(message.from_address, safe="")
         endpoint = f"{self._settings.graph_api_base_url.rstrip('/')}/users/{sender_user}/sendMail"
-        payload = {
-            "message": {
-                "subject": message.subject,
-                "body": {
-                    "contentType": "HTML",
-                    "content": message.html_body,
-                },
-                "toRecipients": [
-                    {
-                        "emailAddress": {
-                            "address": message.recipient_email,
-                            "name": message.recipient_name,
-                        }
+        graph_message: dict = {
+            "subject": message.subject,
+            "body": {
+                "contentType": "HTML",
+                "content": message.html_body,
+            },
+            "toRecipients": [
+                {
+                    "emailAddress": {
+                        "address": message.recipient_email,
+                        "name": message.recipient_name,
                     }
-                ],
-            }
+                }
+            ],
         }
+        if message.attachments:
+            graph_message["attachments"] = [
+                {
+                    "@odata.type": "#microsoft.graph.fileAttachment",
+                    "name": attachment.file_name,
+                    "contentType": attachment.content_type,
+                    "contentBytes": attachment.content_base64,
+                }
+                for attachment in message.attachments
+            ]
+        payload = {"message": graph_message}
         request = Request(
             endpoint,
             data=json.dumps(payload).encode("utf-8"),
@@ -488,9 +517,156 @@ class VendorTicketStatusEmailSender:
         return f"<p>Hello {recipient_name},</p><p>There is an update on ticket {ticket_number}.</p>"
 
 
+class ComplianceExpiryEmailSender:
+    def __init__(self, *, client: EmailDeliveryClient, settings: Settings) -> None:
+        self._client = client
+        self._settings = settings
+
+    def send_compliance_expiry_email(
+        self,
+        message: ComplianceExpiryEmailMessage,
+    ) -> EmailDeliveryResult:
+        return self._client.send_email(
+            OutboundEmailMessage(
+                recipient_email=message.recipient_email,
+                recipient_name=message.recipient_name,
+                subject=self._build_subject(message),
+                html_body=self._build_html_body(message),
+                text_body=self._build_text_body(message),
+                from_address=message.from_address,
+                from_name=message.from_name,
+            )
+        )
+
+    @staticmethod
+    def _build_subject(message: ComplianceExpiryEmailMessage) -> str:
+        if message.notification_kind == "EXPIRED":
+            return f"Action needed: your {message.document_label} has expired"
+        if message.days_until_expiry <= 1:
+            return f"Action needed: your {message.document_label} expires tomorrow"
+        return (
+            f"Action needed: your {message.document_label} expires in "
+            f"{message.days_until_expiry} days"
+        )
+
+    @staticmethod
+    def _build_text_body(message: ComplianceExpiryEmailMessage) -> str:
+        if message.notification_kind == "EXPIRED":
+            return (
+                f"Hello {message.recipient_name},\n\n"
+                f"Your compliance document below expired on {message.expires_on}:\n\n"
+                f"Document: {message.document_label}\n\n"
+                "Please upload a current version through the Axiom Vendor Portal to keep "
+                "your account in good standing and avoid delays processing your invoices.\n"
+            )
+        return (
+            f"Hello {message.recipient_name},\n\n"
+            f"Your compliance document below is due to expire on {message.expires_on} "
+            f"({message.days_until_expiry} day(s) from now):\n\n"
+            f"Document: {message.document_label}\n\n"
+            "Please upload a renewed version through the Axiom Vendor Portal before it "
+            "lapses to avoid delays processing your invoices.\n"
+        )
+
+    @staticmethod
+    def _build_html_body(message: ComplianceExpiryEmailMessage) -> str:
+        recipient_name = html.escape(message.recipient_name)
+        document_label = html.escape(message.document_label)
+        expires_on = html.escape(message.expires_on)
+        if message.notification_kind == "EXPIRED":
+            intro = (
+                "<p>Your compliance document below "
+                f"<strong>expired on {expires_on}</strong>:</p>"
+            )
+            action = (
+                "<p>Please upload a current version through the Axiom Vendor Portal to keep "
+                "your account in good standing and avoid delays processing your invoices.</p>"
+            )
+        else:
+            days = html.escape(str(message.days_until_expiry))
+            intro = (
+                "<p>Your compliance document below is due to expire on "
+                f"<strong>{expires_on}</strong> ({days} day(s) from now):</p>"
+            )
+            action = (
+                "<p>Please upload a renewed version through the Axiom Vendor Portal before "
+                "it lapses to avoid delays processing your invoices.</p>"
+            )
+        return (
+            f"<p>Hello {recipient_name},</p>"
+            f"{intro}"
+            "<div style=\"margin:16px 0;padding:12px;border:1px solid #e5e7eb;"
+            "background:#f9fafb;border-radius:8px;\">"
+            f"<p style=\"margin:0;\"><strong>Document:</strong> {document_label}</p>"
+            "</div>"
+            f"{action}"
+        )
+
+
+class ResendEmailDeliveryClient(EmailDeliveryClient):
+    """Send transactional email via the Resend HTTP API.
+
+    The portal's frontend already uses Resend for the e-signature mail; this
+    keeps the backend's onboarding-invite and password-reset OTP mail on the
+    same provider. The User-Agent header is required — datacenter requests
+    without one get blocked by Cloudflare (error 1010).
+    """
+
+    _ENDPOINT = "https://api.resend.com/emails"
+
+    def __init__(self, *, settings: Settings) -> None:
+        self._api_key = settings.resend_api_key.strip()
+
+    def send_email(self, message: OutboundEmailMessage) -> EmailDeliveryResult:
+        from_field = f"{message.from_name} <{message.from_address}>"
+        payload = json.dumps({
+            "from": from_field,
+            "to": [message.recipient_email],
+            "subject": message.subject,
+            "html": message.html_body,
+            "text": message.text_body,
+        }).encode("utf-8")
+        request = Request(
+            self._ENDPOINT,
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {self._api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "AxiomVendorPortal/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=20) as response:
+                if response.status not in (200, 201):
+                    raise EmailDeliveryError(
+                        f"Resend returned unexpected status {response.status}."
+                    )
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise EmailDeliveryError(
+                f"Resend request failed with status {exc.code}: {detail}"
+            ) from exc
+        except URLError as exc:
+            raise EmailDeliveryError(
+                f"Resend request failed: {exc.reason}"
+            ) from exc
+
+        logger.info(
+            "Email sent via Resend",
+            extra={
+                "recipient_email": message.recipient_email,
+                "subject": message.subject,
+            },
+        )
+        return EmailDeliveryResult()
+
+
 def build_email_delivery_client(*, settings: Settings) -> EmailDeliveryClient:
     if settings.email_delivery_provider == "graph":
         return MicrosoftGraphEmailDeliveryClient(settings=settings)
+    if settings.email_delivery_provider == "resend":
+        return ResendEmailDeliveryClient(settings=settings)
     return LoggingEmailDeliveryClient(settings=settings)
 
 

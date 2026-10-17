@@ -67,21 +67,10 @@ export default async function AxiomInvoiceReviewPage() {
   const initialPending = await loadInitialPendingInvoices();
 
   return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">Axiom Review</p>
-        <h1 className="mt-2 text-3xl font-semibold text-foreground">Invoice review</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          This queue is only for invoices that still require internal review or approval.
-          Once an invoice is approved or otherwise leaves the review workflow, it moves to
-          invoice history.
-        </p>
-      </section>
-      <AxiomInvoiceReviewWorkbench
-        initialPendingInvoices={initialPending.invoices}
-        initialPendingError={initialPending.error}
-        mode="review"
-      />
-    </div>
+    <AxiomInvoiceReviewWorkbench
+      initialPendingInvoices={initialPending.invoices}
+      initialPendingError={initialPending.error}
+      mode="review"
+    />
   );
 }

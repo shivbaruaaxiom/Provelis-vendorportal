@@ -1,5 +1,6 @@
 'use client';
 
+import { withBasePath } from '@/lib/base-path';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -46,7 +47,7 @@ export function VendorTicketCreateDialog({
   } = useQuery({
     queryKey: ['vendor', 'invoice-options'],
     queryFn: async () => {
-      const response = await fetch('/api/vendor/invoices', {
+      const response = await fetch(withBasePath('/api/vendor/invoices'), {
         method: 'GET',
         headers: { Accept: 'application/json' },
       });
@@ -71,7 +72,7 @@ export function VendorTicketCreateDialog({
   } = useQuery({
     queryKey: ['vendor', 'compliance-document-options'],
     queryFn: async () => {
-      const response = await fetch('/api/vendor/compliance-documents', {
+      const response = await fetch(withBasePath('/api/vendor/compliance-documents'), {
         method: 'GET',
         headers: { Accept: 'application/json' },
       });

@@ -14,6 +14,8 @@ from app.models.enums import (
     QuickbooksSyncStatus,
     QuickbooksSyncTriggerSource,
     VendorBillingFrequency,
+    VendorChangeRequestStatus,
+    VendorChangeRequestType,
     VendorInvoiceStatus,
     VendorPartialReleaseMinUnit,
     VendorStatus,
@@ -26,6 +28,8 @@ from app.models.auth_session import AuthSession
 from app.models.currency import Currency
 from app.models.internal_user import InternalUser
 from app.models.invoice_lifecycle_event import InvoiceLifecycleEvent
+from app.models.jobdiva_activity import JobDivaActivity
+from app.models.jobdiva_job import JobDivaJob
 from app.models.password_reset_request import PasswordResetRequest
 from app.models.quickbooks_bill import QuickbooksBill
 from app.models.quickbooks_bill_line import QuickbooksBillLine
@@ -45,6 +49,7 @@ from app.models.ticket_link import TicketLink
 from app.models.ticket_message import TicketMessage
 from app.models.vendor import Vendor
 from app.models.vendor_billing_period import VendorBillingPeriod
+from app.models.vendor_change_request import VendorChangeRequest
 from app.models.vendor_compliance_document import (
     VendorComplianceDocument,
     VendorComplianceDocumentEvent,
@@ -54,6 +59,10 @@ from app.models.vendor_invoice import VendorInvoice
 from app.models.vendor_invoice_file import VendorInvoiceFile
 from app.models.vendor_invoice_line import VendorInvoiceLine
 from app.models.vendor_terms import VendorTerms
+from app.models.vendor_inbound_email import VendorInboundEmail
+from app.models.vendor_outreach import VendorOutreach
+from app.models.vendor_sourcing_profile import VendorSourcingProfile
+from app.models.vendor_submission import VendorSubmission
 from app.models.vendor_user import VendorUser
 from app.models.vendor_user_invite import VendorUserInvite
 from app.models.worker import Worker
@@ -68,6 +77,8 @@ __all__ = [
     "ComplianceDocumentVersionStatus",
     "Currency",
     "InternalUserRole",
+    "JobDivaActivity",
+    "JobDivaJob",
     "MatchStatus",
     "InternalUser",
     "InvoiceLifecycleEvent",
@@ -96,6 +107,9 @@ __all__ = [
     "VendorBillingFrequency",
     "Vendor",
     "VendorBillingPeriod",
+    "VendorChangeRequest",
+    "VendorChangeRequestStatus",
+    "VendorChangeRequestType",
     "VendorComplianceDocument",
     "VendorComplianceDocumentEvent",
     "VendorComplianceDocumentVersion",
@@ -103,8 +117,12 @@ __all__ = [
     "VendorInvoiceFile",
     "VendorInvoiceLine",
     "VendorInvoiceStatus",
+    "VendorInboundEmail",
+    "VendorOutreach",
     "VendorPartialReleaseMinUnit",
     "VendorPaymentReleaseBasis",
+    "VendorSourcingProfile",
+    "VendorSubmission",
     "VendorStatus",
     "VendorTerms",
     "VendorTermsSource",

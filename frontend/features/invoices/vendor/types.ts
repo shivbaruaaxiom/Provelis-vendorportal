@@ -41,6 +41,19 @@ export interface InvoiceLifecycleEventItem {
   is_internal_only: boolean;
 }
 
+export type PaymentTimelineStageState =
+  | 'completed'
+  | 'current'
+  | 'upcoming'
+  | 'blocked';
+
+export interface PaymentTimelineStage {
+  key: string;
+  label: string;
+  state: PaymentTimelineStageState;
+  occurred_at: string | null;
+}
+
 export interface VendorInvoiceDetailItem {
   invoice_id: string;
   vendor_invoice_number: string;
@@ -62,6 +75,7 @@ export interface VendorInvoiceDetailItem {
   linked_ticket_number?: string | null;
   linked_ticket_status?: string | null;
   can_resubmit: boolean;
+  payment_timeline: PaymentTimelineStage[];
   lifecycle_events: InvoiceLifecycleEventItem[];
   lines: VendorInvoiceDetailLineItem[];
 }

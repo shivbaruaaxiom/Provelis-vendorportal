@@ -8,12 +8,22 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+# Apply the configured schema as the connection search_path. Default "public"
+# leaves behavior unchanged; setting DB_SCHEMA=vendor_portal (the nexus-core
+# migration target) makes every connection resolve unqualified names to
+# vendor_portal first, then public (for shared extensions like citext/pgcrypto).
+_connect_args: dict = {}
+_schema = settings.db_schema.strip()
+if _schema and _schema != "public":
+    _connect_args["options"] = f"-csearch_path={_schema},public"
+
 engine = create_engine(
     settings.resolved_database_url,
     echo=settings.debug,
     future=True,
     pool_pre_ping=True,
     pool_recycle=300,
+    connect_args=_connect_args,
 )
 
 SessionLocal = sessionmaker(

@@ -514,18 +514,7 @@ export function QuickbooksDebugRoom() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
-            QuickBooks Developer Tools
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold text-foreground">
-            QuickBooks Debug Room
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Read-only sandbox and production object inspection from the connected QuickBooks realms.
-          </p>
-        </div>
+      <section className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           className="gap-2 self-start"

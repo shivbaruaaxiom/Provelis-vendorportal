@@ -38,30 +38,25 @@ export function AxiomVendorDetailWorkspace({ vendor }: AxiomVendorDetailWorkspac
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
+  const tabTrigger =
+    '-mb-px flex-none rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2 text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none';
+
   return (
-    <Tabs value={activeTab} onValueChange={handleTabChange} className="gap-5">
-      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Vendor workspace</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage portal access, worker visibility, and compliance review for this vendor.
-          </p>
-        </div>
-        <TabsList className="grid w-full grid-cols-3 sm:w-auto">
-          <TabsTrigger value="users">
-            <Users className="size-4" />
-            Vendor Users
-          </TabsTrigger>
-          <TabsTrigger value="workers">
-            <BriefcaseBusiness className="size-4" />
-            Workers
-          </TabsTrigger>
-          <TabsTrigger value="compliance">
-            <FileCheck2 className="size-4" />
-            Compliance Documents
-          </TabsTrigger>
-        </TabsList>
-      </div>
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="gap-3">
+      <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+        <TabsTrigger value="users" className={tabTrigger}>
+          <Users className="size-4" />
+          Vendor Users
+        </TabsTrigger>
+        <TabsTrigger value="workers" className={tabTrigger}>
+          <BriefcaseBusiness className="size-4" />
+          Workers
+        </TabsTrigger>
+        <TabsTrigger value="compliance" className={tabTrigger}>
+          <FileCheck2 className="size-4" />
+          Compliance Documents
+        </TabsTrigger>
+      </TabsList>
 
       <TabsContent value="users" className="mt-0">
         <AxiomVendorUserManagement vendor={vendor} />

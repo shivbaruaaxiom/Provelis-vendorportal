@@ -1,7 +1,9 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
+import { auth } from '@clerk/nextjs/server';
 import { AUTH_TOKEN_COOKIE_NAME } from '@/lib/session';
+import { isClerkEnabled } from '@/lib/clerk-config';
 
 const DEFAULT_BACKEND_REQUEST_TIMEOUT_MS = 15000;
 
@@ -30,9 +32,39 @@ export function getBackendBaseUrl() {
   return 'http://127.0.0.1:8000';
 }
 
+/**
+ * Mint a fresh backend bearer from the current Clerk session, if any.
+ * Returns null when Clerk is disabled, there is no Clerk session, or token
+ * minting fails — so callers cleanly fall back to "unauthenticated".
+ */
+async function getClerkBackendToken(): Promise<string | null> {
+  if (!isClerkEnabled()) {
+    return null;
+  }
+  try {
+    const { getToken } = await auth();
+    return (await getToken()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The single source of the backend bearer token for all server-side calls.
+ *
+ * Legacy custom-auth sessions take precedence: if the vp_auth_token cookie is
+ * present we use it unchanged. Only when there is no legacy cookie do we fall
+ * back to a Clerk-issued token. With Clerk disabled this is byte-for-byte the
+ * previous behavior (legacy cookie, else null), so every one of the ~70 route
+ * handlers that calls this becomes Clerk-aware without any per-file change.
+ */
 export async function getAuthTokenFromCookies() {
   const cookieStore = await cookies();
-  return cookieStore.get(AUTH_TOKEN_COOKIE_NAME)?.value ?? null;
+  const legacyToken = cookieStore.get(AUTH_TOKEN_COOKIE_NAME)?.value;
+  if (legacyToken) {
+    return legacyToken;
+  }
+  return getClerkBackendToken();
 }
 
 export async function fetchBackendFromServer(
